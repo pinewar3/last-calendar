@@ -1,435 +1,809 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Season Event Board - Master</title>
-    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Season Event Board - シーズン7</title>
+
+    <!-- Google Fonts: Plus Jakarta Sans & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- SortableJS -->
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
 
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans JP"', '"Inter"', 'sans-serif'],
+                        display: ['"Plus Jakarta Sans"', '"Noto Sans JP"', 'sans-serif'],
+                    },
+                    colors: {
+                        obsidian: {
+                            950: '#060911',
+                            900: '#0c1220',
+                            850: '#11192c',
+                            800: '#172136',
+                            700: '#24324d',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
     <style>
         :root {
-            --bg-main: #0f172a;      /* slate-900 */
-            --bg-card: #1e293b;      /* slate-800 */
-            --bg-header: #334155;    /* slate-700 */
-            --border-color: #334155; /* slate-700 */
-            --accent: #6366f1;       /* indigo-500 */
+            color-scheme: dark;
         }
 
         body {
-            font-family: 'Inter', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
-            background-color: var(--bg-main);
-            color: #f8fafc;
-            margin: 0; padding: 0;
+            background-color: #060911;
+            background-image:
+                radial-gradient(circle at 12% 0%, rgba(99, 102, 241, 0.14), transparent 36%),
+                radial-gradient(circle at 88% 8%, rgba(16, 185, 129, 0.09), transparent 32%);
+            background-attachment: fixed;
+            color: #f1f5f9;
+            margin: 0;
+            padding: 0;
             -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Glass Surface */
+        .glass-card {
+            background: rgba(17, 25, 44, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-header {
+            background: rgba(6, 9, 17, 0.86);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
         }
 
         /* Tabs */
         .tab-btn {
-            white-space: nowrap; padding: 0.75rem 1rem; font-size: 0.875rem; font-weight: 600;
-            color: #94a3b8; border-bottom: 2px solid transparent; transition: all 0.2s;
+            white-space: nowrap;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
         }
-        .tab-btn.active { color: #818cf8; border-bottom-color: #818cf8; }
-        .view-section { display: none; }
+        .tab-btn.active {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(79, 70, 229, 0.16));
+            color: #c7d2fe;
+            border-color: rgba(129, 140, 248, 0.5);
+            box-shadow: 0 2px 12px rgba(99, 102, 241, 0.2);
+        }
+
+        .view-section { display: none; animation: fadeIn 0.2s ease-out; }
         .view-section.active { display: block; }
 
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
         /* Custom Scrollbar */
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Event Pill (Mobile-first full visibility) */
+        .event-pill {
+            transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+        }
+        .event-pill:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+        }
+        .event-pill:active {
+            transform: scale(0.98);
+        }
+
+        /* Monthly Calendar Wide Mode for extra readability on small screens */
+        .monthly-grid-wide {
+            min-width: 680px;
+        }
 
         /* Sortable Magnet Styles */
         .magnet-event {
-            cursor: grab; user-select: none; touch-action: pan-y; 
-            transition: transform 0.1s, box-shadow 0.1s;
+            cursor: grab;
+            user-select: none;
+            touch-action: pan-y;
+            transition: transform 0.12s, box-shadow 0.12s;
         }
         .magnet-event:active { cursor: grabbing; }
-        .sortable-ghost { opacity: 0.4; background-color: #cbd5e1 !important; border: 2px dashed #64748b !important; }
-        .sortable-drag { transform: scale(1.05); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.5); z-index: 50; }
-        
-        .day-container { min-height: 80px; transition: background-color 0.2s; }
-        .day-container.highlight { background-color: rgba(99, 102, 241, 0.15); }
+        .sortable-ghost {
+            opacity: 0.35;
+            border: 2px dashed rgba(129, 140, 248, 0.8) !important;
+            background-color: rgba(99, 102, 241, 0.15) !important;
+        }
+        .sortable-drag {
+            transform: scale(1.04);
+            box-shadow: 0 14px 28px -6px rgba(0, 0, 0, 0.65);
+            z-index: 60;
+        }
+
+        .day-container {
+            min-height: 80px;
+            transition: background-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .cell-flash {
+            box-shadow: inset 0 0 0 2px #818cf8 !important;
+            background-color: rgba(99, 102, 241, 0.25) !important;
+        }
 
         /* FAB */
         .fab {
-            position: fixed; bottom: 24px; right: 24px; width: 56px; height: 56px; border-radius: 50%;
-            background-color: var(--accent); color: white; display: flex; align-items: center; justify-content: center;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.5); cursor: pointer; z-index: 40; transition: transform 0.2s;
+            position: fixed;
+            bottom: 22px;
+            right: 20px;
+            width: 56px;
+            height: 56px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.6), 0 0 0 1px rgba(255,255,255,0.18) inset;
+            cursor: pointer;
+            z-index: 40;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
         }
-        .fab:hover { transform: scale(1.05); }
+        .fab:hover {
+            transform: translateY(-2px) scale(1.04);
+            box-shadow: 0 14px 30px -5px rgba(99, 102, 241, 0.75);
+        }
+        .fab:active { transform: scale(0.95); }
 
         /* Modals */
         .modal-overlay {
-            position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
-            z-index: 100; display: none; align-items: center; justify-content: center; padding: 16px;
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 15, 0.76);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
         }
-        .modal-overlay.active { display: flex; }
+        .modal-overlay.active {
+            display: flex;
+            animation: modalFadeIn 0.18s ease-out;
+        }
+        @keyframes modalFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
 
         /* Horizontal Scroll Table */
-        .h-calendar-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-        .h-col { width: 140px; min-width: 140px; }
+        .h-calendar-wrapper {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .h-col {
+            width: 158px;
+            min-width: 158px;
+        }
+
+        /* Toast Notification */
+        #toastContainer {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+            max-width: calc(100vw - 32px);
+        }
+        .toast-item {
+            pointer-events: auto;
+            animation: toastSlideIn 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @keyframes toastSlideIn {
+            from { opacity: 0; transform: translateX(20px) scale(0.96); }
+            to { opacity: 1; transform: translateX(0) scale(1); }
+        }
     </style>
 </head>
-<body class="pb-24">
+<body class="pb-28 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
 
-    <!-- Header Actions -->
-    <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-700 px-4 py-3 flex flex-wrap justify-between items-center shadow-md gap-3">
-        <h1 class="text-lg font-bold flex items-center gap-2 text-indigo-400">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-            Season Board
-        </h1>
-        <div class="flex flex-wrap gap-2 items-center">
-            <button onclick="openAnnounceModal()" class="text-xs bg-indigo-900/50 hover:bg-indigo-800 text-indigo-200 border border-indigo-700/50 px-3 py-1.5 rounded transition-colors flex items-center gap-1">
-                お知らせ生成
-            </button>
-            <button onclick="exportTSV()" class="text-xs bg-emerald-900/50 hover:bg-emerald-800 text-emerald-200 border border-emerald-700/50 px-3 py-1.5 rounded transition-colors flex items-center gap-1">
-                TSVコピー
-            </button>
-            <button onclick="requestNotificationPermission()" class="text-xs bg-amber-900/50 hover:bg-amber-800 text-amber-200 border border-amber-700 px-2 py-1.5 rounded transition-colors flex items-center gap-1" title="ブラウザ通知をオンにする">
-                🔔 通知設定
-            </button>
-            <div class="h-4 w-px bg-slate-600 mx-1"></div>
-            <button onclick="confirmReset()" class="text-xs bg-red-900/50 hover:bg-red-800 text-red-200 border border-red-700/50 px-3 py-1.5 rounded transition-colors">
-                リセット
-            </button>
+    <!-- Toast Notification Container -->
+    <div id="toastContainer"></div>
+
+    <!-- Sticky Header -->
+    <header class="sticky top-0 z-30 glass-header border-b border-white/[0.08]">
+        <div class="max-w-6xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap justify-between items-center gap-2.5">
+            <!-- Brand -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/25 border border-white/15">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-display text-sm sm:text-base font-extrabold tracking-tight text-white leading-none">Season Board</h1>
+                    <p class="text-[10px] sm:text-[11px] text-indigo-300/80 font-medium mt-0.5">シーズン7 スケジュール管理</p>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap gap-1.5 items-center">
+                <button onclick="openAnnounceModal()" class="text-[11px] sm:text-xs font-medium bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-200 border border-indigo-400/25 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
+                    <span>お知らせ</span>
+                </button>
+                <button onclick="exportTSV()" class="text-[11px] sm:text-xs font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/25 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                    <span>TSV</span>
+                </button>
+                <button onclick="requestNotificationPermission()" class="text-[11px] sm:text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/25 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1" title="ブラウザ通知を設定">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+                    <span class="hidden sm:inline">通知</span>
+                </button>
+                <button onclick="confirmReset()" class="text-[11px] sm:text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-400/25 px-2.5 py-1.5 rounded-lg transition-colors">
+                    リセット
+                </button>
+            </div>
+        </div>
+
+        <!-- Pill Navigation Tabs -->
+        <div class="border-t border-white/[0.06] bg-obsidian-950/60">
+            <nav class="max-w-6xl mx-auto px-2.5 sm:px-5 py-2 flex overflow-x-auto gap-1.5 no-scrollbar">
+                <button class="tab-btn active px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-400 border border-transparent hover:text-slate-200 flex items-center gap-1.5" data-target="view-monthly">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    月間カレンダー
+                </button>
+                <button class="tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-400 border border-transparent hover:text-slate-200 flex items-center gap-1.5" data-target="view-horizontal">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"></path></svg>
+                    横型ボード
+                </button>
+                <button class="tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-400 border border-transparent hover:text-slate-200 flex items-center gap-1.5" data-target="view-weekly">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+                    今後1週間
+                </button>
+                <button class="tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-400 border border-transparent hover:text-slate-200 flex items-center gap-1.5" data-target="view-daily">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    今日
+                </button>
+                <button class="tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-400 border border-transparent hover:text-slate-200 flex items-center gap-1.5" data-target="view-templates">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                    グループ管理
+                </button>
+            </nav>
         </div>
     </header>
 
-    <!-- Tabs -->
-    <nav class="flex overflow-x-auto bg-slate-900 border-b border-slate-700 no-scrollbar">
-        <button class="tab-btn active" data-target="view-monthly">月間カレンダー</button>
-        <button class="tab-btn" data-target="view-horizontal">横型カレンダー</button>
-        <button class="tab-btn" data-target="view-weekly">今後1週間</button>
-        <button class="tab-btn" data-target="view-daily">タイムライン(今日)</button>
-        <button class="tab-btn" data-target="view-templates">イベント＆グループ管理</button>
-    </nav>
-
     <!-- 1. Monthly Calendar View -->
-    <main id="view-monthly" class="view-section active p-4">
-        <div class="max-w-4xl mx-auto">
-            <div class="flex justify-between items-center mb-4">
-                <p class="text-xs text-slate-400">日付をタップして詳細確認やイベント追加ができます。下へ無制限スクロール可能。</p>
-                <div class="flex gap-2">
-                    <button onclick="renderMonthly(true)" class="text-xs bg-slate-800 border border-slate-600 px-3 py-1 rounded hover:bg-slate-700">過去を読み込む</button>
+    <main id="view-monthly" class="view-section active px-1 sm:px-4 py-3 sm:py-5">
+        <div class="max-w-5xl mx-auto">
+            <!-- Toolbar -->
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-3 px-1.5 sm:px-0">
+                <p class="text-[11px] sm:text-xs text-slate-400">
+                    日付セルをタップで予定追加・イベントをタップで編集できます
+                </p>
+                <div class="flex items-center gap-1.5">
+                    <!-- Mobile Readability Toggle -->
+                    <button id="btnToggleWide" onclick="toggleMonthlyWideMode()" class="sm:hidden text-[11px] font-medium bg-indigo-500/15 text-indigo-200 border border-indigo-400/30 px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+                        <span id="wideModeLabel">拡大表示</span>
+                    </button>
+                    <button onclick="renderMonthly(true)" class="text-[11px] sm:text-xs font-medium bg-obsidian-800 hover:bg-obsidian-700 text-slate-200 border border-white/10 px-2.5 py-1.5 rounded-lg transition-colors">
+                        ← 過去の月
+                    </button>
                 </div>
             </div>
-            <div id="monthlyContainer"></div>
-            <button onclick="renderMonthly(false, true)" class="w-full mt-4 text-sm bg-slate-800 border border-slate-600 px-4 py-3 rounded hover:bg-slate-700 text-slate-300">さらに先の月を読み込む</button>
+
+            <!-- Monthly Grids -->
+            <div id="monthlyContainer" class="space-y-4 sm:space-y-6"></div>
+
+            <!-- Load More Future Months -->
+            <div class="px-1.5 sm:px-0 mt-4">
+                <button onclick="renderMonthly(false, true)" class="w-full text-xs sm:text-sm font-semibold glass-card hover:bg-obsidian-800/90 text-indigo-200 px-4 py-3 rounded-2xl transition-colors flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    さらに先の月を読み込む
+                </button>
+            </div>
         </div>
     </main>
 
     <!-- 2. Horizontal Calendar View -->
-    <main id="view-horizontal" class="view-section p-4">
+    <main id="view-horizontal" class="view-section p-3 sm:p-5">
         <div class="max-w-full mx-auto">
-            <div class="flex flex-wrap gap-3 items-center mb-4 bg-slate-800 p-3 rounded-lg border border-slate-700">
-                <span class="text-sm font-bold">表示期間:</span>
-                <input type="date" id="hCalStart" class="bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm text-white">
-                <span class="text-slate-400">〜</span>
-                <input type="date" id="hCalEnd" class="bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm text-white">
-                <button onclick="renderHorizontal()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded text-sm transition-colors">表示更新</button>
+            <div class="glass-card flex flex-wrap gap-2.5 items-center mb-4 p-3 rounded-2xl">
+                <span class="text-xs font-bold text-slate-300">表示期間</span>
+                <input type="date" id="hCalStart" class="bg-obsidian-950 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-white focus:border-indigo-500 focus:outline-none">
+                <span class="text-slate-500">〜</span>
+                <input type="date" id="hCalEnd" class="bg-obsidian-950 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-white focus:border-indigo-500 focus:outline-none">
+                <button onclick="renderHorizontal()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-3.5 py-1.5 rounded-xl text-xs sm:text-sm transition-colors shadow-lg shadow-indigo-500/20">表示更新</button>
+                <span class="text-[11px] text-slate-400 ml-auto hidden md:inline">イベントはドラッグ＆ドロップで日付移動できます</span>
             </div>
-            <div class="h-calendar-wrapper bg-slate-800 border border-slate-700 rounded-lg">
+            <div class="h-calendar-wrapper glass-card rounded-2xl overflow-hidden">
                 <div id="horizontalContainer" class="flex min-w-max"></div>
             </div>
         </div>
     </main>
 
     <!-- 3. Weekly View -->
-    <main id="view-weekly" class="view-section p-4">
+    <main id="view-weekly" class="view-section p-3 sm:p-5">
         <div class="max-w-3xl mx-auto">
-            <h2 class="text-lg font-bold text-indigo-300 mb-4">今後1週間のスケジュール</h2>
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <span class="w-2 h-5 rounded-full bg-indigo-500 inline-block"></span>
+                    今後1週間のスケジュール
+                </h2>
+                <span class="text-xs text-slate-400">本日から7日間</span>
+            </div>
             <div id="weeklyContainer" class="space-y-3"></div>
         </div>
     </main>
 
     <!-- 4. Daily Timeline View -->
-    <main id="view-daily" class="view-section p-4">
-        <div class="max-w-xl mx-auto bg-slate-800 border border-slate-700 rounded-lg overflow-hidden shadow-lg">
-            <div class="bg-slate-700 px-4 py-3 border-b border-slate-600 flex justify-between items-center">
-                <h2 class="text-lg font-bold text-white">本日のタイムライン</h2>
-                <span id="dailyDateLabel" class="text-sm text-slate-300 font-medium"></span>
+    <main id="view-daily" class="view-section p-3 sm:p-5">
+        <div class="max-w-xl mx-auto glass-card rounded-2xl overflow-hidden shadow-xl">
+            <div class="bg-gradient-to-r from-indigo-950/90 to-obsidian-800 px-5 py-4 border-b border-white/[0.08] flex justify-between items-center">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white">本日のタイムライン</h2>
+                    <p class="text-[11px] text-indigo-300/80 mt-0.5">タップでイベントを編集</p>
+                </div>
+                <span id="dailyDateLabel" class="font-display text-sm sm:text-base font-bold text-indigo-200 bg-indigo-500/20 border border-indigo-400/30 px-3 py-1 rounded-xl"></span>
             </div>
-            <div class="p-4 bg-slate-900">
-                <h3 class="text-xs font-bold text-slate-400 mb-2">終日・時間未定</h3>
+            <div class="p-4 bg-obsidian-950/50 border-b border-white/[0.06]">
+                <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">終日・時間未定</h3>
                 <div id="dailyAllDayList" class="flex flex-wrap gap-2"></div>
             </div>
-            <div class="p-4" id="dailyTimelineContainer"></div>
+            <div class="p-4 sm:p-5" id="dailyTimelineContainer"></div>
         </div>
     </main>
 
     <!-- 5. Templates & Groups View -->
-    <main id="view-templates" class="view-section p-4">
+    <main id="view-templates" class="view-section p-3 sm:p-5">
         <div class="max-w-4xl mx-auto">
-            <div class="flex justify-between items-center mb-4">
-                <h2 class="text-lg font-bold text-indigo-300">グループとイベント一覧</h2>
-                <button onclick="openGroupModal()" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded flex items-center gap-1 shadow">
-                    + グループ追加
+            <div class="flex justify-between items-center mb-3">
+                <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <span class="w-2 h-5 rounded-full bg-indigo-500 inline-block"></span>
+                    グループとイベント一覧
+                </h2>
+                <button onclick="openGroupModal()" class="text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-lg shadow-indigo-500/25 transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
+                    グループ追加
                 </button>
             </div>
-            <p class="text-xs text-slate-400 mb-6">各グループの「Day1（開始日）」を設定することでカレンダー上の日付が確定します。イベントはドラッグ＆ドロップで別グループにも移動可能です。</p>
-            <div id="groupsContainer" class="space-y-6"></div>
+            <p class="text-xs text-slate-400 mb-5 leading-relaxed">
+                各グループの開始日を変更すると、所属する全イベントの日程が連動してシフトします。各イベントの「スタンプ」を押すと、カレンダー上の任意の日付をタップして連続配置できます。
+            </p>
+            <div id="groupsContainer" class="space-y-5"></div>
         </div>
     </main>
 
-    <!-- FAB -->
-    <div id="fabAdd" class="fab" onclick="openEventModal()">
-        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-    </div>
+    <!-- FAB (Add New Event) -->
+    <button id="fabAdd" class="fab" onclick="openEventModal()" aria-label="新規イベント追加">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
+        </svg>
+    </button>
 
-    <!-- Modals -->
-    <!-- 1. Event Edit Modal -->
-    <div id="eventModal" class="modal-overlay">
-        <div class="bg-slate-800 border border-slate-600 rounded-xl p-5 w-full max-w-sm shadow-2xl overflow-y-auto max-h-[90vh]">
-            <h2 id="modalEventTitle" class="text-lg font-bold mb-4 text-white">イベント編集</h2>
+    <!-- ================= MODALS ================= -->
+
+    <!-- 1. Event Add/Edit Modal (Date-based selection) -->
+    <div id="eventModal" class="modal-overlay" onclick="if(event.target===this) closeModals()">
+        <div class="glass-card border border-white/15 rounded-2xl p-5 w-full max-w-md shadow-2xl overflow-y-auto max-h-[90vh]">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/[0.08]">
+                <h2 id="modalEventTitle" class="text-base font-bold text-white">イベント編集</h2>
+                <button onclick="closeModals()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
             <div class="space-y-4">
                 <div>
-                    <label class="block text-xs text-slate-400 mb-1">イベント名</label>
-                    <input type="text" id="evName" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">イベント名</label>
+                    <input type="text" id="evName" placeholder="例: 拠点争奪戦" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none">
                 </div>
+
                 <div>
-                    <label class="block text-xs text-slate-400 mb-1">所属グループ (カテゴリ)</label>
-                    <select id="evGroup" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"></select>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">所属グループ</label>
+                    <select id="evGroup" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"></select>
                 </div>
+
                 <div>
-                    <label class="block text-xs text-slate-400 mb-2">カラー</label>
-                    <div class="flex flex-wrap gap-2" id="evColorPicker"></div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-2">カラー</label>
+                    <div class="flex flex-wrap gap-2.5" id="evColorPicker"></div>
                 </div>
-                <div class="flex gap-4">
-                    <div class="flex-1">
-                        <label class="block text-xs text-slate-400 mb-1">開始日 (Day)</label>
-                        <input type="number" id="evStartDay" min="1" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm text-white">
+
+                <!-- Date Picker Fields -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label id="evStartDateLabel" class="block text-xs font-semibold text-slate-300 mb-1.5">開始日</label>
+                        <input type="date" id="evStartDate" onchange="syncEndDate()" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:border-indigo-500 focus:outline-none">
                     </div>
-                    <div class="flex-1">
-                        <label class="block text-xs text-slate-400 mb-1">終了日 (Day)</label>
-                        <input type="number" id="evEndDay" min="1" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm text-white">
-                    </div>
-                </div>
-                <div class="flex gap-4">
-                    <div class="flex-1">
-                        <label class="block text-xs text-slate-400 mb-1">時間 (任意)</label>
-                        <input type="time" id="evTime" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm text-white">
+                    <div id="evEndDateWrap">
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">終了日</label>
+                        <input type="date" id="evEndDate" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:border-indigo-500 focus:outline-none">
                     </div>
                 </div>
-                <div id="evRepeatSec" class="border-t border-slate-700 pt-3 mt-2">
-                    <label class="block text-xs text-slate-400 mb-1">繰り返し (期間内)</label>
-                    <select id="evRepeatType" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm text-white focus:outline-none mb-2" onchange="toggleRepeatFields()">
-                        <option value="none">毎日 (連続追加) / 当日限り</option>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">開始時間 (任意)</label>
+                    <input type="time" id="evTime" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none">
+                </div>
+
+                <!-- Repeat Options (New event only) -->
+                <div id="evRepeatSec" class="border-t border-white/[0.08] pt-3.5">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">繰り返し (開始日〜終了日の期間内)</label>
+                    <select id="evRepeatType" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none mb-2.5" onchange="toggleRepeatFields()">
+                        <option value="none">毎日 (連続追加) / 単日のみ</option>
                         <option value="interval">指定日数おき</option>
                         <option value="weekly">毎週指定の曜日</option>
                     </select>
                     <div id="evRepeatIntDiv" class="hidden">
-                        <label class="block text-xs text-slate-400 mb-1">間隔 (例:2=1日あけて次)</label>
-                        <input type="number" id="evRepeatInt" value="2" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm text-white">
+                        <label class="block text-xs text-slate-400 mb-1">間隔（例: 2 = 1日おき）</label>
+                        <input type="number" id="evRepeatInt" value="2" min="1" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none">
                     </div>
                     <div id="evRepeatWeekDiv" class="hidden">
-                        <label class="block text-xs text-slate-400 mb-1">曜日</label>
-                        <select id="evRepeatWeek" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm text-white">
-                            <option value="1">月曜日</option><option value="2">火曜日</option><option value="3">水曜日</option>
-                            <option value="4">木曜日</option><option value="5">金曜日</option><option value="6">土曜日</option><option value="0">日曜日</option>
+                        <label class="block text-xs text-slate-400 mb-1">対象曜日</label>
+                        <select id="evRepeatWeek" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none">
+                            <option value="1">月曜日</option>
+                            <option value="2">火曜日</option>
+                            <option value="3">水曜日</option>
+                            <option value="4">木曜日</option>
+                            <option value="5">金曜日</option>
+                            <option value="6">土曜日</option>
+                            <option value="0">日曜日</option>
                         </select>
                     </div>
                 </div>
             </div>
-            <div class="mt-6 flex justify-between">
-                <button id="btnDelEv" onclick="deleteEvent()" class="text-sm text-red-400 px-2 py-1 hover:bg-red-900/30 rounded">削除</button>
-                <div class="flex gap-2">
-                    <button onclick="closeModals()" class="px-4 py-2 text-sm bg-slate-700 hover:bg-slate-600 rounded text-slate-200">キャンセル</button>
-                    <button onclick="saveEvent()" class="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-500 rounded text-white">保存</button>
+
+            <div class="mt-6 pt-3 border-t border-white/[0.08] flex justify-between items-center">
+                <button id="btnDelEv" onclick="confirmDeleteEvent()" class="text-xs font-semibold text-rose-400 px-3 py-2 hover:bg-rose-500/15 rounded-xl transition-colors">
+                    削除
+                </button>
+                <div class="flex gap-2 ml-auto">
+                    <button onclick="closeModals()" class="px-4 py-2 text-xs sm:text-sm font-medium bg-white/5 hover:bg-white/10 rounded-xl text-slate-300 transition-colors">キャンセル</button>
+                    <button onclick="saveEvent()" class="px-5 py-2 text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-500 rounded-xl text-white shadow-lg shadow-indigo-500/25 transition-colors">保存</button>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- 2. Group Edit Modal -->
-    <div id="groupModal" class="modal-overlay">
-        <div class="bg-slate-800 border border-slate-600 rounded-xl p-5 w-full max-w-sm shadow-2xl">
-            <h2 id="modalGroupTitle" class="text-lg font-bold mb-4 text-white">グループ編集</h2>
+    <div id="groupModal" class="modal-overlay" onclick="if(event.target===this) closeModals()">
+        <div class="glass-card border border-white/15 rounded-2xl p-5 w-full max-w-sm shadow-2xl">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/[0.08]">
+                <h2 id="modalGroupTitle" class="text-base font-bold text-white">グループ編集</h2>
+                <button onclick="closeModals()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
             <div class="space-y-4">
                 <div>
-                    <label class="block text-xs text-slate-400 mb-1">グループ名 (カテゴリ)</label>
-                    <input type="text" id="grName" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm text-white focus:outline-none">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">グループ名</label>
+                    <input type="text" id="grName" placeholder="例: シーズン7" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none">
                 </div>
                 <div>
-                    <label class="block text-xs text-slate-400 mb-1">開始日 (Day 1 の実日付)</label>
-                    <input type="date" id="grDate" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm text-white focus:outline-none">
-                    <p class="text-[10px] text-slate-500 mt-1">※未設定の場合はカレンダーに表示されません</p>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">シーズン開始日</label>
+                    <input type="date" id="grDate" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none">
+                    <p class="text-[11px] text-slate-400 mt-1.5">開始日を変更すると、このグループ内の全イベントの日付が自動的にずれて移動します。</p>
                 </div>
             </div>
-            <div class="mt-6 flex justify-between">
-                <button id="btnDelGr" onclick="deleteGroup()" class="text-sm text-red-400 px-2 py-1 hover:bg-red-900/30 rounded">削除</button>
-                <div class="flex gap-2">
-                    <button onclick="closeModals()" class="px-4 py-2 text-sm bg-slate-700 rounded text-slate-200">キャンセル</button>
-                    <button onclick="saveGroup()" class="px-4 py-2 text-sm bg-indigo-600 rounded text-white">保存</button>
+            <div class="mt-6 pt-3 border-t border-white/[0.08] flex justify-between items-center">
+                <button id="btnDelGr" onclick="confirmDeleteGroup()" class="text-xs font-semibold text-rose-400 px-3 py-2 hover:bg-rose-500/15 rounded-xl transition-colors">削除</button>
+                <div class="flex gap-2 ml-auto">
+                    <button onclick="closeModals()" class="px-4 py-2 text-xs sm:text-sm font-medium bg-white/5 hover:bg-white/10 rounded-xl text-slate-300 transition-colors">キャンセル</button>
+                    <button onclick="saveGroup()" class="px-5 py-2 text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-500 rounded-xl text-white shadow-lg shadow-indigo-500/25 transition-colors">保存</button>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- 3. Announce Modal -->
-    <div id="announceModal" class="modal-overlay">
-        <div class="bg-slate-800 border border-slate-600 rounded-xl p-5 w-full max-w-md shadow-2xl">
-            <h2 class="text-lg font-bold mb-2 text-white">お知らせテキスト生成</h2>
-            <p class="text-xs text-slate-400 mb-4">対象日を選択すると、その日の予定がテキスト化されます。</p>
-            <input type="date" id="announceDate" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm text-white mb-4" onchange="generateAnnounce()">
-            <textarea id="announceText" class="w-full h-40 bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm text-white mb-4 font-mono" readonly></textarea>
+    <div id="announceModal" class="modal-overlay" onclick="if(event.target===this) closeModals()">
+        <div class="glass-card border border-white/15 rounded-2xl p-5 w-full max-w-md shadow-2xl">
+            <div class="flex items-center justify-between mb-3 pb-3 border-b border-white/[0.08]">
+                <h2 class="text-base font-bold text-white">お知らせテキスト生成</h2>
+                <button onclick="closeModals()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">対象日を選ぶと、Discordやチャットにそのまま貼れる予定テキストを生成します。</p>
+            <input type="date" id="announceDate" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-white mb-3 focus:border-indigo-500 focus:outline-none" onchange="generateAnnounce()">
+            <textarea id="announceText" class="w-full h-44 bg-obsidian-950 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 mb-4 font-mono leading-relaxed focus:outline-none" readonly></textarea>
             <div class="flex justify-end gap-2">
-                <button onclick="closeModals()" class="px-4 py-2 text-sm bg-slate-700 rounded text-slate-200">閉じる</button>
-                <button onclick="copyAnnounce()" class="px-4 py-2 text-sm bg-emerald-600 rounded text-white font-bold">コピーする</button>
+                <button onclick="closeModals()" class="px-4 py-2 text-xs sm:text-sm bg-white/5 hover:bg-white/10 rounded-xl text-slate-300">閉じる</button>
+                <button onclick="copyAnnounce()" class="px-4 py-2 text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-500 rounded-xl text-white font-bold shadow-lg shadow-emerald-500/20">コピーする</button>
             </div>
         </div>
     </div>
 
-    <!-- Stamp Mode Bar -->
-    <div id="stampModeBar" class="fixed bottom-24 left-1/2 transform -translate-x-1/2 bg-indigo-600 border border-indigo-400 text-white px-5 py-3 rounded-full shadow-[0_0_20px_rgba(99,102,241,0.5)] z-50 flex items-center gap-3 hidden transition-all">
-        <div class="flex items-center gap-2">
-            <svg class="w-5 h-5 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
-            <span class="text-sm font-bold" id="stampName"></span>
-            <span class="text-xs opacity-90">をスタンプ中...</span>
+    <!-- 4. Custom Confirmation Dialog (No browser confirm()) -->
+    <div id="confirmModal" class="modal-overlay" onclick="if(event.target===this) closeConfirmModal()">
+        <div class="glass-card border border-white/15 rounded-2xl p-5 w-full max-w-sm shadow-2xl">
+            <h3 id="confirmTitle" class="text-base font-bold text-white mb-2">確認</h3>
+            <p id="confirmMessage" class="text-sm text-slate-300 leading-relaxed mb-5"></p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 text-xs sm:text-sm font-medium bg-white/5 hover:bg-white/10 rounded-xl text-slate-300">キャンセル</button>
+                <button id="confirmOkBtn" class="px-4 py-2 text-xs sm:text-sm font-bold bg-rose-600 hover:bg-rose-500 rounded-xl text-white shadow-lg shadow-rose-600/25">実行する</button>
+            </div>
         </div>
-        <div class="w-px h-5 bg-indigo-400 mx-1"></div>
-        <button onclick="exitStampMode()" class="bg-indigo-800 hover:bg-indigo-900 px-4 py-1.5 rounded-full text-xs font-medium">終了</button>
+    </div>
+
+    <!-- Stamp Mode Floating Bar -->
+    <div id="stampModeBar" class="fixed bottom-24 left-1/2 -translate-x-1/2 bg-gradient-to-r from-indigo-600 to-violet-600 border border-indigo-300/40 text-white px-4 py-2.5 rounded-full shadow-[0_10px_30px_rgba(79,70,229,0.55)] z-50 flex items-center gap-3 hidden max-w-[92vw]">
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-white animate-ping flex-shrink-0"></span>
+            <span class="text-xs sm:text-sm font-bold truncate" id="stampName"></span>
+            <span class="text-[11px] opacity-90 whitespace-nowrap">をタップで配置</span>
+        </div>
+        <button onclick="exitStampMode()" class="bg-black/30 hover:bg-black/50 px-3 py-1 rounded-full text-xs font-semibold flex-shrink-0 transition-colors">終了</button>
     </div>
 
     <script>
-        // --- State & Constants ---
-        const LS_GROUPS = 'sb_master_groups';
-        const LS_EVENTS = 'sb_master_events';
-        const PRESET_COLORS = ['#10b981', '#f43f5e', '#6366f1', '#d946ef', '#eab308', '#0ea5e9', '#475569', '#f97316'];
-        
+        // --- Constants & State ---
+        const LS_GROUPS = 'sb_master_groups_v2';
+        const LS_EVENTS = 'sb_master_events_v2';
+        const OLD_LS_GROUPS = 'sb_master_groups';
+        const OLD_LS_EVENTS = 'sb_master_events';
+        const SEASON7_START = '2026-12-07';
+
+        // High-contrast color palette optimized for white text legibility on dark backgrounds
+        const PRESET_COLORS = [
+            '#059669', // Emerald (PvE)
+            '#e11d48', // Rose (PvP)
+            '#4f46e5', // Indigo (Expedition)
+            '#c026d3', // Fuchsia (Misc)
+            '#d97706', // Amber (Desert)
+            '#0284c7', // Sky
+            '#475569', // Slate (Daily)
+            '#ea580c'  // Orange
+        ];
+
         let groups = []; // { id, name, baseDate(YYYY-MM-DD) }
         let events = []; // { id, groupId, day, text, color, time }
-        
+
         let currentEditEvId = null;
         let currentEditGrId = null;
         let selectedColor = PRESET_COLORS[0];
-        let stampTemplate = null; // { text, color, groupId, time }
+        let stampTemplate = null;
         let sortableInstances = [];
+        let monthlyWideMode = false;
+        let confirmCallback = null;
 
-        let monthCursor = new Date(); // For monthly infinite scroll tracking
+        // Track rendered monthly range (year, monthIndex)
+        let monthStartCursor = null;
+        let monthEndCursor = null;
 
-        // --- Init ---
+        // --- Initialization ---
         document.addEventListener('DOMContentLoaded', () => {
             loadData();
             setupUI();
             updateAllViews();
+            startNotificationService();
         });
 
+        // --- Toast & Custom Confirm Utilities ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            const styles = {
+                success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100',
+                error: 'bg-rose-950/95 border-rose-500/40 text-rose-100',
+                info: 'bg-obsidian-800/95 border-indigo-400/35 text-slate-100'
+            };
+            el.className = `toast-item px-4 py-2.5 rounded-xl border shadow-2xl backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-2 ${styles[type] || styles.info}`;
+            el.innerText = message;
+            container.appendChild(el);
+
+            setTimeout(() => {
+                el.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+                el.style.opacity = '0';
+                el.style.transform = 'translateX(16px)';
+                setTimeout(() => el.remove(), 260);
+            }, 3000);
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmTitle').innerText = title;
+            document.getElementById('confirmMessage').innerText = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirmModal').classList.add('active');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.remove('active');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirmOkBtn').addEventListener('click', () => {
+            const cb = confirmCallback;
+            closeConfirmModal();
+            if (cb) cb();
+        });
+
+        // --- Data Loading & Preset Initialization ---
         function loadData() {
-            const grData = localStorage.getItem(LS_GROUPS);
-            const evData = localStorage.getItem(LS_EVENTS);
-            if (grData && evData) {
-                groups = JSON.parse(grData);
-                events = JSON.parse(evData);
-            } else {
+            try {
+                const grData = localStorage.getItem(LS_GROUPS);
+                const evData = localStorage.getItem(LS_EVENTS);
+
+                if (grData && evData) {
+                    groups = JSON.parse(grData);
+                    events = JSON.parse(evData);
+                } else {
+                    // Migrate from old localStorage if present, consolidating into Season 7 (2026-12-07)
+                    const oldGr = localStorage.getItem(OLD_LS_GROUPS);
+                    const oldEv = localStorage.getItem(OLD_LS_EVENTS);
+                    if (oldGr && oldEv) {
+                        const parsedOldEv = JSON.parse(oldEv);
+                        groups = [{ id: 'g_season7', name: 'シーズン7', baseDate: SEASON7_START }];
+                        events = parsedOldEv.map(e => ({
+                            ...e,
+                            groupId: 'g_season7'
+                        }));
+                        saveData();
+                    } else {
+                        initPresetData();
+                    }
+                }
+            } catch (err) {
+                console.error('Data load error:', err);
                 initPresetData();
             }
         }
+
         function saveData() {
-            localStorage.setItem(LS_GROUPS, JSON.stringify(groups));
-            localStorage.setItem(LS_EVENTS, JSON.stringify(events));
+            try {
+                localStorage.setItem(LS_GROUPS, JSON.stringify(groups));
+                localStorage.setItem(LS_EVENTS, JSON.stringify(events));
+            } catch (err) {
+                showToast('データの保存に失敗しました', 'error');
+            }
         }
 
+        // Single unified group "シーズン7" starting on 2026-12-07
         function initPresetData() {
             groups = [
-                { id: 'g_season', name: 'シーズンイベント', baseDate: formatDate(new Date()) },
-                { id: 'g_exp', name: '世界遠征関連', baseDate: formatDate(new Date()) }
+                { id: 'g_season7', name: 'シーズン7', baseDate: SEASON7_START }
             ];
             events = [];
-            const add = (day, text, color, gid) => {
-                events.push({ id: `e_${Date.now()}_${Math.random().toString(36).substr(2,5)}`, groupId: gid, day, text, color, time: '' });
-            };
-            const c = { pve: PRESET_COLORS[0], pvp: PRESET_COLORS[1], exp: PRESET_COLORS[2], misc: PRESET_COLORS[3], daily: PRESET_COLORS[6], desert: PRESET_COLORS[4] };
-            
-            for(let d=1; d<=56; d++) {
-                // Season
-                if(d<=7) add(d, '殲滅作戦', c.pve, 'g_season');
-                if(d<=14) add(d, '拠点争奪戦', c.pvp, 'g_season');
-                if([9,12,16,19,23,26].includes(d)) add(d, '亡者の逆襲', c.pve, 'g_season');
-                if(d>=15 && d<=49) add(d, '虫狩りの達人', c.pve, 'g_season');
-                if([3,6,10,13,17,20].includes(d)) add(d, '都市争奪戦', c.pvp, 'g_season');
-                if(d===28) add(d, '議事堂争奪戦', c.pvp, 'g_season');
-                add(d, '軍功交換所', c.daily, 'g_season');
-                if([14,21,28,35,42].includes(d)) add(d, '交易地(Lv1-2)', c.misc, 'g_season');
-                if([18,25,32,39,46].includes(d)) add(d, '交易地(Lv3-4)', c.misc, 'g_season');
-                if([24,27,31,34,38,41,45,48].includes(d)) add(d, '金砂争奪戦', c.desert, 'g_season');
-                if(d===15) add(d, '神殿争奪戦(Lv1)', c.pvp, 'g_season');
-                if(d===22) add(d, '神殿争奪戦(Lv1-2)', c.pvp, 'g_season');
-                if(d===29) add(d, '神殿争奪戦(Lv1-3)', c.pvp, 'g_season');
-                if(d===36) add(d, '神殿争奪戦(Lv1-4)', c.pvp, 'g_season');
-                if(d===49) add(d, '陣営対決', c.pvp, 'g_season');
-                if([5,6,12,13,19,20,26,27,33,34,40,41,47,48,54,55].includes(d)) add(d, '砂漠の戦場', c.desert, 'g_season');
 
-                // Expedition
-                if(d>=4 && d<=17) add(d, '世界遠征 1期', c.exp, 'g_exp');
-                if(d>=18 && d<=31) add(d, '世界遠征 2期', c.exp, 'g_exp');
-                if(d>=32 && d<=49) add(d, '世界遠征 3期', c.exp, 'g_exp');
-                if(d>=15 && d<=21) add(d, '陣営二択', c.exp, 'g_exp');
+            const add = (day, text, color) => {
+                events.push({
+                    id: `e_${day}_${Math.random().toString(36).slice(2, 8)}`,
+                    groupId: 'g_season7',
+                    day,
+                    text,
+                    color,
+                    time: ''
+                });
+            };
+
+            const c = {
+                pve: PRESET_COLORS[0],
+                pvp: PRESET_COLORS[1],
+                exp: PRESET_COLORS[2],
+                misc: PRESET_COLORS[3],
+                desert: PRESET_COLORS[4],
+                daily: PRESET_COLORS[6]
+            };
+
+            for (let d = 1; d <= 56; d++) {
+                if (d <= 7) add(d, '殲滅作戦', c.pve);
+                if (d <= 14) add(d, '拠点争奪戦', c.pvp);
+                if ([9, 12, 16, 19, 23, 26].includes(d)) add(d, '亡者の逆襲', c.pve);
+                if (d >= 15 && d <= 49) add(d, '虫狩りの達人', c.pve);
+                if ([3, 6, 10, 13, 17, 20].includes(d)) add(d, '都市争奪戦', c.pvp);
+                if (d === 28) add(d, '議事堂争奪戦', c.pvp);
+                add(d, '軍功交換所', c.daily);
+                if ([14, 21, 28, 35, 42].includes(d)) add(d, '交易地(Lv1-2)', c.misc);
+                if ([18, 25, 32, 39, 46].includes(d)) add(d, '交易地(Lv3-4)', c.misc);
+                if ([24, 27, 31, 34, 38, 41, 45, 48].includes(d)) add(d, '金砂争奪戦', c.desert);
+                if (d === 15) add(d, '神殿争奪戦(Lv1)', c.pvp);
+                if (d === 22) add(d, '神殿争奪戦(Lv1-2)', c.pvp);
+                if (d === 29) add(d, '神殿争奪戦(Lv1-3)', c.pvp);
+                if (d === 36) add(d, '神殿争奪戦(Lv1-4)', c.pvp);
+                if (d === 49) add(d, '陣営対決', c.pvp);
+                if ([5, 6, 12, 13, 19, 20, 26, 27, 33, 34, 40, 41, 47, 48, 54, 55].includes(d)) add(d, '砂漠の戦場', c.desert);
+
+                // Expedition events unified into Season 7
+                if (d >= 4 && d <= 17) add(d, '世界遠征 1期', c.exp);
+                if (d >= 18 && d <= 31) add(d, '世界遠征 2期', c.exp);
+                if (d >= 32 && d <= 49) add(d, '世界遠征 3期', c.exp);
+                if (d >= 15 && d <= 21) add(d, '陣営二択', c.exp);
             }
             saveData();
         }
 
-        // --- Date Utilities ---
+        // --- Date Utilities (Timezone-safe local parsing) ---
         function formatDate(d) {
-            if(!d) return '';
-            const yy = d.getFullYear(), mm = String(d.getMonth()+1).padStart(2,'0'), dd = String(d.getDate()).padStart(2,'0');
+            if (!d) return '';
+            const yy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
             return `${yy}-${mm}-${dd}`;
         }
+
+        function parseLocalDate(dateStr) {
+            if (!dateStr) return null;
+            const [y, m, d] = dateStr.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
         function getAbsoluteDate(groupId, day) {
             const gr = groups.find(g => g.id === groupId);
-            if(!gr || !gr.baseDate) return null;
-            const d = new Date(gr.baseDate);
+            if (!gr || !gr.baseDate) return null;
+            const d = parseLocalDate(gr.baseDate);
             d.setDate(d.getDate() + (day - 1));
             return d;
         }
+
         function getRelativeDay(groupId, absDate) {
             const gr = groups.find(g => g.id === groupId);
-            if(!gr || !gr.baseDate) return null;
-            const start = new Date(gr.baseDate); start.setHours(0,0,0,0);
-            const target = new Date(absDate); target.setHours(0,0,0,0);
-            return Math.floor((target - start) / 86400000) + 1;
+            if (!gr || !gr.baseDate) return null;
+            const start = parseLocalDate(gr.baseDate);
+            const target = typeof absDate === 'string'
+                ? parseLocalDate(absDate)
+                : new Date(absDate.getFullYear(), absDate.getMonth(), absDate.getDate());
+            return Math.round((target - start) / 86400000) + 1;
         }
+
         function getEventsForDate(date) {
             let res = [];
-            const dStr = formatDate(date);
             groups.forEach(g => {
-                if(!g.baseDate) return;
+                if (!g.baseDate) return;
                 const rDay = getRelativeDay(g.id, date);
                 const evs = events.filter(e => e.groupId === g.id && e.day === rDay);
                 res = res.concat(evs);
             });
-            return res.sort((a,b) => (a.time||'24:00').localeCompare(b.time||'24:00'));
+            return res.sort((a, b) => (a.time || '24:00').localeCompare(b.time || '24:00'));
         }
 
-        // --- UI & Rendering ---
+        // --- UI Setup ---
         function setupUI() {
-            document.querySelectorAll('.tab-btn').forEach(b => {
-                b.addEventListener('click', (e) => {
-                    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-                    b.classList.add('active');
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
                     document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
-                    document.getElementById(b.dataset.target).classList.add('active');
+                    document.getElementById(btn.dataset.target).classList.add('active');
                     updateAllViews();
                 });
             });
 
-            // Set Horizontal Default Dates (Today to +14 days)
-            const today = new Date();
-            document.getElementById('hCalStart').value = formatDate(today);
-            const twoWeeks = new Date(today); twoWeeks.setDate(twoWeeks.getDate() + 14);
-            document.getElementById('hCalEnd').value = formatDate(twoWeeks);
+            // Default horizontal range: 2026-12-07 (or today) to +14 days
+            const defaultStart = parseLocalDate(groups[0]?.baseDate || formatDate(new Date()));
+            const defaultEnd = new Date(defaultStart);
+            defaultEnd.setDate(defaultEnd.getDate() + 13);
+            document.getElementById('hCalStart').value = formatDate(defaultStart);
+            document.getElementById('hCalEnd').value = formatDate(defaultEnd);
         }
 
         function updateAllViews() {
             destroySortables();
             const activeView = document.querySelector('.view-section.active').id;
-            if(activeView === 'view-monthly') renderMonthly(true, true, true);
-            else if(activeView === 'view-horizontal') renderHorizontal();
-            else if(activeView === 'view-weekly') renderWeekly();
-            else if(activeView === 'view-daily') renderDaily();
-            else if(activeView === 'view-templates') renderTemplates();
+            if (activeView === 'view-monthly') renderMonthly(false, false, true);
+            else if (activeView === 'view-horizontal') renderHorizontal();
+            else if (activeView === 'view-weekly') renderWeekly();
+            else if (activeView === 'view-daily') renderDaily();
+            else if (activeView === 'view-templates') renderTemplates();
         }
 
         function destroySortables() {
@@ -437,243 +811,332 @@
             sortableInstances = [];
         }
 
-        // 1. Monthly View
-        function renderMonthly(prepend = false, append = false, reset = false) {
-            const container = document.getElementById('monthlyContainer');
-            if (reset) {
-                container.innerHTML = '';
-                monthCursor = new Date();
-                monthCursor.setDate(1); // 1st of this month
-                append = true; // render initial block
+        // Toggle Wide Scroll Mode on Mobile Monthly Calendar
+        function toggleMonthlyWideMode() {
+            monthlyWideMode = !monthlyWideMode;
+            const btn = document.getElementById('btnToggleWide');
+            const label = document.getElementById('wideModeLabel');
+            if (monthlyWideMode) {
+                label.innerText = '画面幅に収める';
+                btn.classList.add('bg-indigo-600', 'text-white');
+                btn.classList.remove('bg-indigo-500/15', 'text-indigo-200');
+            } else {
+                label.innerText = '拡大表示';
+                btn.classList.remove('bg-indigo-600', 'text-white');
+                btn.classList.add('bg-indigo-500/15', 'text-indigo-200');
             }
-            
-            const renderBlocks = [];
-            if (append) {
-                // Render this month and next 2
-                for(let i=0; i<3; i++) {
-                    renderBlocks.push(new Date(monthCursor.getFullYear(), monthCursor.getMonth() + i, 1));
-                }
-                monthCursor.setMonth(monthCursor.getMonth() + 3);
-            } else if (prepend) {
-                // Render previous 3 months
-                const firstChild = container.firstElementChild;
-                let prevCur = firstChild ? new Date(firstChild.dataset.year, firstChild.dataset.month, 1) : new Date();
-                for(let i=1; i<=3; i++) {
-                    const d = new Date(prevCur.getFullYear(), prevCur.getMonth() - i, 1);
-                    renderBlocks.unshift(d);
-                }
-            }
-
-            const todayStr = formatDate(new Date());
-
-            renderBlocks.forEach(d => {
-                const y = d.getFullYear(), m = d.getMonth();
-                const wrapper = document.createElement('div');
-                wrapper.className = "bg-slate-800 rounded-lg p-4 mb-6 shadow border border-slate-700";
-                wrapper.dataset.year = y; wrapper.dataset.month = m;
-                
-                let html = `<h3 class="text-lg font-bold text-white mb-3 text-center">${y}年 ${m + 1}月</h3>
-                            <div class="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-400 mb-2">
-                                <div class="text-red-400">日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div class="text-blue-400">土</div>
-                            </div><div class="grid grid-cols-7 gap-1">`;
-                
-                const firstDay = new Date(y, m, 1).getDay();
-                const daysInM = new Date(y, m + 1, 0).getDate();
-                for (let i=0; i<firstDay; i++) html += `<div class="p-1 min-h-[80px] bg-slate-800/30 rounded"></div>`;
-                
-                for (let day=1; day<=daysInM; day++) {
-                    const curDate = new Date(y, m, day);
-                    const curStr = formatDate(curDate);
-                    const evs = getEventsForDate(curDate);
-                    
-                    let bg = 'bg-slate-700/30', border = 'border-slate-700/50';
-                    if (curStr === todayStr) { bg = 'bg-indigo-900/10'; border = 'border-indigo-500 border-2'; }
-                    
-                    const evHtml = evs.map(e => `
-                        <div class="text-[10px] text-white px-1 mt-1 rounded leading-tight shadow-sm truncate cursor-pointer hover:opacity-80" 
-                             style="background:${e.color}" onclick="openEventModalById('${e.id}')">
-                            ${e.time ? '<span class="opacity-75">'+e.time+'</span> ' : ''}${e.text}
-                        </div>`).join('');
-                    
-                    // Group day badges
-                    let badges = '';
-                    groups.forEach((g, idx) => {
-                        const rDay = getRelativeDay(g.id, curDate);
-                        if(rDay && rDay >= 1 && rDay <= 56) badges += `<span class="text-[9px] px-1 rounded bg-slate-600/50 text-slate-300 ml-1">D${rDay}</span>`;
-                    });
-
-                    html += `<div class="p-1 min-h-[80px] rounded border ${border} ${bg} flex flex-col group relative">
-                                <div class="text-right text-xs font-bold text-slate-300 mb-1">${day}${badges}</div>
-                                <div class="flex-1 flex flex-col gap-0.5" onclick="handleDateCellClick('${curStr}')">${evHtml}</div>
-                            </div>`;
-                }
-                html += `</div>`;
-                wrapper.innerHTML = html;
-                
-                if (append) container.appendChild(wrapper);
-                else container.insertBefore(wrapper, container.firstChild);
+            document.querySelectorAll('.monthly-inner-grid').forEach(el => {
+                el.classList.toggle('monthly-grid-wide', monthlyWideMode);
             });
         }
 
-        // 2. Horizontal Calendar (Gantt style)
+        // --- 1. Monthly View (No D○ badges, full event list clearly readable on mobile) ---
+        function renderMonthly(prepend = false, append = false, reset = false) {
+            const container = document.getElementById('monthlyContainer');
+
+            if (reset) {
+                container.innerHTML = '';
+                // Start from Season 7 start month (2026-12) or current month
+                const base = groups[0]?.baseDate ? parseLocalDate(groups[0].baseDate) : new Date();
+                monthStartCursor = new Date(base.getFullYear(), base.getMonth(), 1);
+                monthEndCursor = new Date(base.getFullYear(), base.getMonth(), 1);
+                append = true;
+            }
+
+            const renderBlocks = [];
+            if (append) {
+                for (let i = 0; i < 3; i++) {
+                    renderBlocks.push(new Date(monthEndCursor.getFullYear(), monthEndCursor.getMonth() + i, 1));
+                }
+                monthEndCursor = new Date(monthEndCursor.getFullYear(), monthEndCursor.getMonth() + 3, 1);
+            } else if (prepend) {
+                for (let i = 1; i <= 2; i++) {
+                    const d = new Date(monthStartCursor.getFullYear(), monthStartCursor.getMonth() - i, 1);
+                    renderBlocks.unshift(d);
+                }
+                monthStartCursor = new Date(monthStartCursor.getFullYear(), monthStartCursor.getMonth() - 2, 1);
+            }
+
+            const todayStr = formatDate(new Date());
+
+            // When prepending, insert in reverse order so chronological order is preserved
+            const blocksToProcess = prepend ? [...renderBlocks].reverse() : renderBlocks;
+
+            blocksToProcess.forEach(d => {
+                const y = d.getFullYear();
+                const m = d.getMonth();
+
+                const wrapper = document.createElement('section');
+                wrapper.className = 'glass-card rounded-2xl p-1.5 sm:p-4 shadow-xl overflow-x-auto';
+                wrapper.dataset.year = y;
+                wrapper.dataset.month = m;
+
+                let html = `
+                    <div class="monthly-inner-grid ${monthlyWideMode ? 'monthly-grid-wide' : ''}">
+                        <div class="flex items-center justify-between px-2 py-2 mb-2">
+                            <h3 class="font-display text-base sm:text-lg font-extrabold text-white tracking-tight">
+                                ${y}年 <span class="text-indigo-400">${m + 1}月</span>
+                            </h3>
+                            <span class="text-[10px] sm:text-xs text-slate-400">${groups.map(g => g.name).join(' / ')}</span>
+                        </div>
+                        <div class="grid grid-cols-7 gap-0.5 sm:gap-1.5 text-center text-[11px] sm:text-xs font-bold text-slate-400 mb-1.5">
+                            <div class="text-rose-400 py-1">日</div>
+                            <div class="py-1">月</div>
+                            <div class="py-1">火</div>
+                            <div class="py-1">水</div>
+                            <div class="py-1">木</div>
+                            <div class="py-1">金</div>
+                            <div class="text-sky-400 py-1">土</div>
+                        </div>
+                        <div class="grid grid-cols-7 gap-0.5 sm:gap-1.5">
+                `;
+
+                const firstDay = new Date(y, m, 1).getDay();
+                const daysInM = new Date(y, m + 1, 0).getDate();
+
+                for (let i = 0; i < firstDay; i++) {
+                    html += `<div class="min-h-[84px] sm:min-h-[110px] bg-obsidian-950/30 rounded-lg sm:rounded-xl border border-white/[0.02]"></div>`;
+                }
+
+                for (let day = 1; day <= daysInM; day++) {
+                    const curDate = new Date(y, m, day);
+                    const curStr = formatDate(curDate);
+                    const dow = curDate.getDay();
+                    const evs = getEventsForDate(curDate);
+                    const isToday = curStr === todayStr;
+
+                    const cellBg = isToday
+                        ? 'bg-indigo-950/55 border-indigo-400/80 ring-1 ring-indigo-400/40'
+                        : 'bg-obsidian-900/65 border-white/[0.06] hover:bg-obsidian-800/75 hover:border-white/15';
+
+                    const dayNumColor = isToday
+                        ? 'bg-indigo-500 text-white px-1.5 py-0.5 rounded-md'
+                        : (dow === 0 ? 'text-rose-400' : (dow === 6 ? 'text-sky-400' : 'text-slate-200'));
+
+                    // Render EVERY event without truncation so mobile users see full names clearly
+                    const evHtml = evs.map(e => `
+                        <div class="event-pill text-[9.5px] sm:text-[11px] font-semibold text-white px-1 sm:px-1.5 py-[2.5px] sm:py-1 rounded-[5px] sm:rounded-md leading-[1.18] sm:leading-tight shadow-sm cursor-pointer border border-white/15"
+                             style="background-color:${e.color}"
+                             onclick="event.stopPropagation(); openEventModalById('${e.id}')">
+                            ${e.time ? `<span class="opacity-90 font-mono text-[8.5px] sm:text-[9.5px] block sm:inline sm:mr-1">${e.time}</span>` : ''}<span>${escapeHTML(e.text)}</span>
+                        </div>
+                    `).join('');
+
+                    html += `
+                        <div data-date="${curStr}" onclick="handleDateCellClick('${curStr}')"
+                             class="p-[3px] sm:p-1.5 min-h-[88px] sm:min-h-[115px] rounded-lg sm:rounded-xl border ${cellBg} flex flex-col cursor-pointer transition-colors">
+                            <div class="flex justify-end items-center mb-1">
+                                <span class="font-display text-[11px] sm:text-xs font-bold leading-none ${dayNumColor}">${day}</span>
+                            </div>
+                            <div class="flex-1 flex flex-col gap-[3px] sm:gap-1">${evHtml}</div>
+                        </div>
+                    `;
+                }
+
+                html += `</div></div>`;
+                wrapper.innerHTML = html;
+
+                if (prepend) container.insertBefore(wrapper, container.firstChild);
+                else container.appendChild(wrapper);
+            });
+        }
+
+        // --- 2. Horizontal Calendar (No D○ badges, SortableJS Drag & Drop) ---
         function renderHorizontal() {
             const startStr = document.getElementById('hCalStart').value;
             const endStr = document.getElementById('hCalEnd').value;
-            if(!startStr || !endStr) return;
-            
-            const start = new Date(startStr); const end = new Date(endStr);
-            const diff = Math.ceil((end - start)/86400000) + 1;
-            if(diff < 1 || diff > 100) return alert("期間は1〜100日以内で指定してください。");
+            if (!startStr || !endStr) return;
+
+            const start = parseLocalDate(startStr);
+            const end = parseLocalDate(endStr);
+            const diff = Math.round((end - start) / 86400000) + 1;
+
+            if (diff < 1 || diff > 100) {
+                showToast('表示期間は1〜100日以内で指定してください', 'error');
+                return;
+            }
 
             const container = document.getElementById('horizontalContainer');
             container.innerHTML = '';
-            
+
             const daysOfWeek = ['日', '月', '火', '水', '木', '金', '土'];
             const todayStr = formatDate(new Date());
 
-            for(let i=0; i<diff; i++) {
-                const curDate = new Date(start); curDate.setDate(curDate.getDate() + i);
+            for (let i = 0; i < diff; i++) {
+                const curDate = new Date(start);
+                curDate.setDate(curDate.getDate() + i);
                 const curStr = formatDate(curDate);
+                const dow = curDate.getDay();
                 const isToday = curStr === todayStr;
 
                 const col = document.createElement('div');
-                col.className = `h-col flex flex-col border-r border-slate-700 ${isToday ? 'bg-indigo-900/20' : 'bg-slate-800'}`;
-                
-                let badges = '';
-                groups.forEach(g => {
-                    const rDay = getRelativeDay(g.id, curDate);
-                    if(rDay && rDay >=1 && rDay<=56) badges += `<div class="text-[9px] text-slate-400 font-normal truncate">${g.name}: Day ${rDay}</div>`;
-                });
+                col.className = `h-col flex flex-col border-r border-white/[0.08] ${isToday ? 'bg-indigo-950/35' : 'bg-obsidian-900/40'}`;
+
+                const dowColor = dow === 0 ? 'text-rose-400' : (dow === 6 ? 'text-sky-400' : 'text-slate-400');
 
                 col.innerHTML = `
-                    <div class="p-2 border-b border-slate-700 bg-slate-900/50 flex justify-between items-start">
-                        <div>
-                            <div class="text-sm font-bold ${isToday ? 'text-indigo-400' : 'text-slate-200'}">${curDate.getMonth()+1}/${curDate.getDate()} (${daysOfWeek[curDate.getDay()]})</div>
-                            ${badges}
+                    <div class="p-3 border-b border-white/[0.08] ${isToday ? 'bg-indigo-900/35' : 'bg-obsidian-950/60'} flex justify-between items-center">
+                        <div class="font-display text-sm font-bold flex items-center gap-1.5 ${isToday ? 'text-indigo-300' : 'text-white'}">
+                            <span>${curDate.getMonth() + 1}/${curDate.getDate()}</span>
+                            <span class="text-xs font-sans ${dowColor}">(${daysOfWeek[dow]})</span>
                         </div>
-                        <button class="text-slate-500 hover:text-white p-0.5" onclick="handleDateCellClick('${curStr}')">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                        <button class="text-slate-400 hover:text-white bg-white/5 hover:bg-indigo-600 p-1 rounded-lg transition-colors" onclick="handleDateCellClick('${curStr}')" title="イベント追加">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
                         </button>
                     </div>
-                    <div class="day-container flex-1 p-1.5 flex flex-col gap-1.5" data-date="${curStr}" onclick="if(stampTemplate && event.target===this) handleDateCellClick('${curStr}')"></div>
+                    <div class="day-container flex-1 p-2 flex flex-col gap-1.5 min-h-[340px]" data-date="${curStr}" onclick="if(stampTemplate && event.target===this) handleDateCellClick('${curStr}')"></div>
                 `;
                 container.appendChild(col);
-                
-                // Populate Events
+
                 const evs = getEventsForDate(curDate);
                 const dayCont = col.querySelector('.day-container');
                 evs.forEach(ev => {
                     const el = document.createElement('div');
-                    el.className = 'magnet-event rounded px-2 py-1 text-xs text-white shadow border border-black/20 flex flex-col';
+                    el.className = 'magnet-event event-pill rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white shadow border border-white/15 flex flex-col';
                     el.style.backgroundColor = ev.color;
                     el.dataset.id = ev.id;
-                    el.innerHTML = `${ev.time ? `<span class="opacity-80 font-mono text-[10px] mb-0.5">${ev.time}</span>` : ''}<span>${ev.text}</span>`;
+                    el.innerHTML = `${ev.time ? `<span class="opacity-85 font-mono text-[10px] mb-0.5">${ev.time}</span>` : ''}<span>${escapeHTML(ev.text)}</span>`;
                     el.onclick = () => openEventModalById(ev.id);
                     dayCont.appendChild(el);
                 });
-                
-                // Sortable setup
+
                 sortableInstances.push(new Sortable(dayCont, {
-                    group: 'horizontal-cal', animation: 150, delay: 200, delayOnTouchOnly: true, ghostClass: 'sortable-ghost', dragClass: 'sortable-drag',
+                    group: 'horizontal-cal',
+                    animation: 150,
+                    delay: 180,
+                    delayOnTouchOnly: true,
+                    ghostClass: 'sortable-ghost',
+                    dragClass: 'sortable-drag',
                     onEnd: (evt) => {
                         const evId = evt.item.dataset.id;
                         const toDateStr = evt.to.dataset.date;
                         const ev = events.find(e => e.id === evId);
-                        if(ev && toDateStr) {
+                        if (ev && toDateStr) {
                             const newRDay = getRelativeDay(ev.groupId, toDateStr);
-                            if(newRDay) ev.day = newRDay;
-                            else alert("対象グループのDay1が未設定のため移動できません。");
-                            saveData();
-                            renderHorizontal(); // re-render to lock in
+                            if (newRDay !== null) {
+                                ev.day = newRDay;
+                                saveData();
+                                renderHorizontal();
+                                showToast(`「${ev.text}」を ${toDateStr} へ移動しました`, 'success');
+                            } else {
+                                showToast('対象グループの開始日が未設定のため移動できません', 'error');
+                                renderHorizontal();
+                            }
                         }
                     }
                 }));
             }
         }
 
-        // 3. Weekly View
+        // --- 3. Weekly View ---
         function renderWeekly() {
             const container = document.getElementById('weeklyContainer');
             container.innerHTML = '';
             const today = new Date();
             const daysOfWeek = ['日', '月', '火', '水', '木', '金', '土'];
-            
-            for(let i=0; i<7; i++) {
-                const cur = new Date(today); cur.setDate(cur.getDate() + i);
+
+            for (let i = 0; i < 7; i++) {
+                const cur = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+                const curStr = formatDate(cur);
                 const evs = getEventsForDate(cur);
-                const isToday = i===0;
-                
+                const dow = cur.getDay();
+                const isToday = i === 0;
+                const dowColor = dow === 0 ? 'text-rose-400' : (dow === 6 ? 'text-sky-400' : 'text-slate-400');
+
                 container.innerHTML += `
-                    <div class="bg-slate-800 rounded border ${isToday ? 'border-indigo-500' : 'border-slate-700'} p-3 flex gap-4 items-center">
-                        <div class="w-16 flex-shrink-0 text-center border-r border-slate-700 pr-3">
-                            <span class="text-lg font-bold ${isToday ? 'text-indigo-400' : 'text-slate-200'}">${cur.getMonth()+1}/${cur.getDate()}</span>
-                            <span class="text-xs text-slate-500 block">(${daysOfWeek[cur.getDay()]})</span>
+                    <div class="glass-card rounded-2xl border ${isToday ? 'border-indigo-500/70 bg-indigo-950/30' : 'border-white/[0.08]'} p-3.5 sm:p-4 flex flex-col sm:flex-row gap-3 sm:gap-4 sm:items-center">
+                        <div class="flex sm:flex-col items-baseline sm:items-center justify-between sm:justify-center sm:w-20 flex-shrink-0 sm:border-r border-white/[0.08] sm:pr-4">
+                            <div class="flex items-baseline gap-1.5 sm:block sm:text-center">
+                                <span class="font-display text-lg font-extrabold ${isToday ? 'text-indigo-300' : 'text-white'}">${cur.getMonth() + 1}/${cur.getDate()}</span>
+                                <span class="text-xs font-semibold ${dowColor} sm:block">(${daysOfWeek[dow]})</span>
+                            </div>
+                            <button onclick="openEventModal(null, '${curStr}')" class="sm:hidden text-[11px] text-indigo-300 hover:text-indigo-200 font-semibold">+ 追加</button>
                         </div>
-                        <div class="flex-1 flex flex-wrap gap-2">
-                            ${evs.length === 0 ? '<span class="text-sm text-slate-500 italic">予定なし</span>' : 
-                              evs.map(e => `<div class="text-xs text-white px-2 py-1 rounded shadow-sm flex items-center gap-1 cursor-pointer hover:opacity-80" style="background:${e.color}" onclick="openEventModalById('${e.id}')">${e.time ? `<span class="opacity-75 font-mono">${e.time}</span>` : ''}<span>${e.text}</span></div>`).join('')}
+                        <div class="flex-1 flex flex-wrap gap-1.5 sm:gap-2">
+                            ${evs.length === 0
+                                ? '<span class="text-xs text-slate-500 italic">予定はありません</span>'
+                                : evs.map(e => `
+                                    <div class="event-pill text-xs font-semibold text-white px-2.5 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 cursor-pointer border border-white/15"
+                                         style="background-color:${e.color}" onclick="openEventModalById('${e.id}')">
+                                        ${e.time ? `<span class="opacity-85 font-mono text-[11px]">${e.time}</span>` : ''}
+                                        <span>${escapeHTML(e.text)}</span>
+                                    </div>`).join('')}
                         </div>
                     </div>`;
             }
         }
 
-        // 4. Daily View
+        // --- 4. Daily Timeline View ---
         function renderDaily() {
             const d = new Date();
-            document.getElementById('dailyDateLabel').innerText = `${d.getMonth()+1}/${d.getDate()}`;
+            const daysOfWeek = ['日', '月', '火', '水', '木', '金', '土'];
+            document.getElementById('dailyDateLabel').innerText = `${d.getMonth() + 1}/${d.getDate()} (${daysOfWeek[d.getDay()]})`;
             const evs = getEventsForDate(d);
-            
+
             const allDay = evs.filter(e => !e.time);
             const timed = evs.filter(e => e.time);
-            
+
             const adList = document.getElementById('dailyAllDayList');
-            adList.innerHTML = allDay.length ? allDay.map(e => `<div class="text-xs text-white px-2 py-1 rounded shadow cursor-pointer hover:opacity-80" style="background:${e.color}" onclick="openEventModalById('${e.id}')">${e.text}</div>`).join('') : '<span class="text-xs text-slate-500">終日の予定はありません</span>';
-            
+            adList.innerHTML = allDay.length
+                ? allDay.map(e => `
+                    <div class="event-pill text-xs font-semibold text-white px-2.5 py-1.5 rounded-lg shadow cursor-pointer border border-white/15"
+                         style="background-color:${e.color}" onclick="openEventModalById('${e.id}')">
+                        ${escapeHTML(e.text)}
+                    </div>`).join('')
+                : '<span class="text-xs text-slate-500">終日の予定はありません</span>';
+
             const tlCont = document.getElementById('dailyTimelineContainer');
-            if(!timed.length) tlCont.innerHTML = '<div class="text-center text-sm text-slate-500 py-8">時間指定の予定はありません</div>';
-            else {
-                tlCont.innerHTML = '<div class="relative border-l-2 border-slate-700 ml-4 py-2 space-y-6">' + timed.map(e => `
-                    <div class="relative pl-6 cursor-pointer group" onclick="openEventModalById('${e.id}')">
-                        <div class="absolute -left-[5px] top-1.5 w-2 h-2 rounded-full border-2 border-slate-800" style="background:${e.color}"></div>
+            if (!timed.length) {
+                tlCont.innerHTML = '<div class="text-center text-xs sm:text-sm text-slate-500 py-8">時間指定の予定はありません</div>';
+            } else {
+                tlCont.innerHTML = '<div class="relative border-l-2 border-indigo-500/30 ml-3 py-1 space-y-4">' + timed.map(e => `
+                    <div class="relative pl-5 cursor-pointer group" onclick="openEventModalById('${e.id}')">
+                        <div class="absolute -left-[6px] top-2.5 w-2.5 h-2.5 rounded-full ring-4 ring-obsidian-900" style="background-color:${e.color}"></div>
                         <div class="flex items-center gap-3">
-                            <span class="text-sm font-bold text-slate-300 w-12">${e.time}</span>
-                            <div class="bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-white shadow-sm flex-1 group-hover:bg-slate-700 transition-colors border-l-4" style="border-left-color:${e.color}">
-                                ${e.text}
+                            <span class="font-display text-xs sm:text-sm font-bold text-slate-300 w-12 flex-shrink-0">${e.time}</span>
+                            <div class="bg-obsidian-900/90 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm flex-1 group-hover:bg-obsidian-800 transition-colors border-l-4" style="border-left-color:${e.color}">
+                                ${escapeHTML(e.text)}
                             </div>
                         </div>
                     </div>`).join('') + '</div>';
             }
         }
 
-        // 5. Templates & Groups View
+        // --- 5. Templates & Groups View ---
         function renderTemplates() {
             const container = document.getElementById('groupsContainer');
             container.innerHTML = '';
-            
-            if(groups.length === 0) { container.innerHTML = '<p class="text-slate-400">グループがありません。</p>'; return; }
 
-            // Extract unique templates per group from events
+            if (groups.length === 0) {
+                container.innerHTML = '<div class="glass-card rounded-2xl p-6 text-center text-sm text-slate-400">グループがありません。「グループ追加」から作成してください。</div>';
+                return;
+            }
+
             groups.forEach(g => {
                 const gEvents = events.filter(e => e.groupId === g.id);
-                // get unique texts
                 const uniqueTpls = [];
                 gEvents.forEach(e => {
-                    if(!uniqueTpls.find(t => t.text === e.text && t.color === e.color)) {
-                        uniqueTpls.push({ text: e.text, color: e.color, time: e.time||'' });
+                    if (!uniqueTpls.find(t => t.text === e.text && t.color === e.color)) {
+                        uniqueTpls.push({ text: e.text, color: e.color, time: e.time || '' });
                     }
                 });
 
                 const wrap = document.createElement('div');
-                wrap.className = 'bg-slate-800 rounded-lg border border-slate-700 p-4';
+                wrap.className = 'glass-card rounded-2xl p-4 sm:p-5 shadow-lg';
                 wrap.innerHTML = `
-                    <div class="flex justify-between items-center mb-3 pb-2 border-b border-slate-700">
-                        <div class="flex items-center gap-2">
-                            <h3 class="font-bold text-white">${g.name}</h3>
-                            <span class="text-xs bg-slate-900 px-2 py-1 rounded text-slate-400">Day1: ${g.baseDate || '未設定'}</span>
+                    <div class="flex justify-between items-center mb-3.5 pb-3 border-b border-white/[0.08]">
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <h3 class="font-bold text-base text-white">${escapeHTML(g.name)}</h3>
+                            <span class="text-xs font-medium bg-indigo-500/15 text-indigo-200 border border-indigo-400/25 px-2.5 py-0.5 rounded-lg">
+                                開始日: ${g.baseDate || '未設定'}
+                            </span>
                         </div>
-                        <button onclick="openGroupModal('${g.id}')" class="text-slate-500 hover:text-white p-1"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>
+                        <button onclick="openGroupModal('${g.id}')" class="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 transition-colors">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                            編集
+                        </button>
                     </div>
-                    <div class="group-list flex flex-wrap gap-2 min-h-[40px]" data-group-id="${g.id}">
+                    <div class="group-list flex flex-wrap gap-2 min-h-[44px]" data-group-id="${g.id}">
                         ${uniqueTpls.length ? '' : '<span class="text-xs text-slate-500 my-auto">イベントがありません</span>'}
                     </div>
                 `;
@@ -682,102 +1145,148 @@
                 const listCont = wrap.querySelector('.group-list');
                 uniqueTpls.forEach(t => {
                     const el = document.createElement('div');
-                    el.className = 'magnet-event flex items-center gap-2 bg-slate-900 border border-slate-600 rounded px-2 py-1.5 shadow-sm';
-                    el.dataset.text = t.text; el.dataset.color = t.color;
+                    el.className = 'magnet-event flex items-center gap-2 bg-obsidian-950/80 border border-white/10 rounded-xl px-2.5 py-1.5 shadow-sm hover:border-white/25 transition-colors';
+                    el.dataset.text = t.text;
+                    el.dataset.color = t.color;
                     el.innerHTML = `
-                        <div class="w-3 h-3 rounded-full" style="background:${t.color}"></div>
-                        <span class="text-sm text-white">${t.text}</span>
-                        <button onclick="startStampMode('${t.text}', '${t.color}', '${g.id}')" class="ml-2 text-[10px] bg-indigo-600 hover:bg-indigo-500 text-white px-2 py-1 rounded shadow-sm flex items-center gap-1"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>スタンプ</button>
+                        <div class="w-3 h-3 rounded-full flex-shrink-0" style="background-color:${t.color}"></div>
+                        <span class="text-xs sm:text-sm font-medium text-slate-100">${escapeHTML(t.text)}</span>
+                        <button class="stamp-btn ml-1 text-[10px] font-semibold bg-indigo-600/90 hover:bg-indigo-500 text-white px-2 py-1 rounded-lg transition-colors flex items-center gap-1">
+                            スタンプ
+                        </button>
                     `;
+                    el.querySelector('.stamp-btn').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        startStampMode(t.text, t.color, g.id);
+                    });
                     listCont.appendChild(el);
                 });
 
-                // Group-to-Group Sortable (mass move functionality could be added, here just for visual ordering if needed)
                 sortableInstances.push(new Sortable(listCont, {
-                    group: 'templates', animation: 150, delay: 200, delayOnTouchOnly: true, ghostClass: 'sortable-ghost',
+                    group: 'templates',
+                    animation: 150,
+                    delay: 180,
+                    delayOnTouchOnly: true,
+                    ghostClass: 'sortable-ghost',
                     onEnd: (evt) => {
                         const fromGid = evt.from.dataset.groupId;
                         const toGid = evt.to.dataset.groupId;
-                        if(fromGid !== toGid) {
-                            // Move all events matching text & color to new group
+                        if (fromGid !== toGid) {
                             const text = evt.item.dataset.text;
                             const color = evt.item.dataset.color;
-                            events.filter(e => e.groupId === fromGid && e.text === text && e.color === color)
-                                  .forEach(e => e.groupId = toGid);
-                            saveData(); renderTemplates();
+                            events
+                                .filter(e => e.groupId === fromGid && e.text === text && e.color === color)
+                                .forEach(e => e.groupId = toGid);
+                            saveData();
+                            renderTemplates();
+                            showToast(`「${text}」を別グループへ移動しました`, 'success');
                         }
                     }
                 }));
             });
         }
 
-        // --- Interaction Logic ---
+        // --- Cell Click & Stamp Logic ---
         function handleDateCellClick(dateStr) {
             if (stampTemplate) {
                 const rDay = getRelativeDay(stampTemplate.groupId, dateStr);
-                if (!rDay) return alert("グループのDay1が設定されていません。");
+                if (rDay === null) {
+                    showToast('グループの開始日が設定されていません', 'error');
+                    return;
+                }
                 events.push({
-                    id: `e_${Date.now()}_${Math.random().toString(36).substr(2,5)}`,
-                    groupId: stampTemplate.groupId, day: rDay, text: stampTemplate.text, color: stampTemplate.color, time: stampTemplate.time
+                    id: `e_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    groupId: stampTemplate.groupId,
+                    day: rDay,
+                    text: stampTemplate.text,
+                    color: stampTemplate.color,
+                    time: stampTemplate.time
                 });
-                saveData(); updateAllViews();
-                
-                // visual feedback
-                const qs = document.querySelectorAll(`[data-date="${dateStr}"]`);
-                qs.forEach(el => { el.classList.add('highlight'); setTimeout(()=>el.classList.remove('highlight'), 300); });
+                saveData();
+                updateAllViews();
+
+                // Brief highlight animation
+                document.querySelectorAll(`[data-date="${dateStr}"]`).forEach(el => {
+                    el.classList.add('cell-flash');
+                    setTimeout(() => el.classList.remove('cell-flash'), 350);
+                });
             } else {
-                // Open add modal for this date (need a default group)
                 openEventModal(null, dateStr);
             }
         }
+
         function openEventModalById(id) {
             const ev = events.find(e => e.id === id);
             if (ev) openEventModal(ev);
         }
 
-        // --- Modals ---
+        // --- Event Modal (Date Picker Support) ---
         function buildColorPicker() {
             const picker = document.getElementById('evColorPicker');
-            picker.innerHTML = PRESET_COLORS.map(c => `<button class="w-8 h-8 rounded-full border-2 transition-transform color-btn ${c===selectedColor?'scale-110 shadow-md border-white':'border-transparent'}" style="background-color:${c}" data-color="${c}"></button>`).join('');
-            picker.querySelectorAll('.color-btn').forEach(btn => btn.onclick = (e) => {
-                selectedColor = e.target.dataset.color;
-                buildColorPicker(); // re-render
+            picker.innerHTML = PRESET_COLORS.map(c => `
+                <button type="button"
+                    class="w-8 h-8 rounded-full border-2 transition-transform color-btn ${c === selectedColor ? 'scale-110 shadow-lg border-white ring-2 ring-white/30' : 'border-transparent hover:scale-105'}"
+                    style="background-color:${c}" data-color="${c}"></button>
+            `).join('');
+            picker.querySelectorAll('.color-btn').forEach(btn => {
+                btn.onclick = () => {
+                    selectedColor = btn.dataset.color;
+                    buildColorPicker();
+                };
             });
         }
 
+        function syncEndDate() {
+            const sVal = document.getElementById('evStartDate').value;
+            const eInput = document.getElementById('evEndDate');
+            if (sVal && (!eInput.value || eInput.value < sVal)) {
+                eInput.value = sVal;
+            }
+        }
+
         function openEventModal(eventObj = null, targetDateStr = null) {
-            if(groups.length===0) return alert("まずはグループを作成してください。");
+            if (groups.length === 0) {
+                showToast('まずはグループを作成してください', 'error');
+                return;
+            }
+
             currentEditEvId = eventObj ? eventObj.id : null;
             document.getElementById('modalEventTitle').innerText = eventObj ? 'イベント編集' : '新規イベント追加';
-            
+
             const selGrp = document.getElementById('evGroup');
-            selGrp.innerHTML = groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
-            
+            selGrp.innerHTML = groups.map(g => `<option value="${g.id}">${escapeHTML(g.name)}</option>`).join('');
+
             document.getElementById('evName').value = eventObj ? eventObj.text : '';
             selectedColor = eventObj ? eventObj.color : PRESET_COLORS[0];
             buildColorPicker();
-            document.getElementById('evTime').value = eventObj ? eventObj.time : '';
-            
-            let startDay = 1, endDay = 1;
+            document.getElementById('evTime').value = eventObj ? (eventObj.time || '') : '';
+
+            const startDateInput = document.getElementById('evStartDate');
+            const endDateInput = document.getElementById('evEndDate');
+            const endDateWrap = document.getElementById('evEndDateWrap');
+            const startDateLabel = document.getElementById('evStartDateLabel');
+
             if (eventObj) {
                 selGrp.value = eventObj.groupId;
-                startDay = eventObj.day; endDay = eventObj.day;
-                document.getElementById('evRepeatSec').style.display = 'none';
+                const absDate = getAbsoluteDate(eventObj.groupId, eventObj.day);
+                const dateStr = absDate ? formatDate(absDate) : formatDate(new Date());
+                startDateInput.value = dateStr;
+                endDateInput.value = dateStr;
+                startDateLabel.innerText = '日付';
+                endDateWrap.classList.add('hidden');
+                document.getElementById('evRepeatSec').classList.add('hidden');
             } else {
-                if (targetDateStr) {
-                    // Try to guess default group day
-                    const defGrpId = selGrp.value;
-                    const rDay = getRelativeDay(defGrpId, targetDateStr);
-                    if(rDay) { startDay = rDay; endDay = rDay; }
-                }
-                document.getElementById('evRepeatSec').style.display = 'block';
+                const defaultDateStr = targetDateStr || formatDate(new Date());
+                startDateInput.value = defaultDateStr;
+                endDateInput.value = defaultDateStr;
+                startDateLabel.innerText = '開始日';
+                endDateWrap.classList.remove('hidden');
+                document.getElementById('evRepeatSec').classList.remove('hidden');
                 document.getElementById('evRepeatType').value = 'none';
                 toggleRepeatFields();
             }
-            document.getElementById('evStartDay').value = startDay;
-            document.getElementById('evEndDay').value = endDay;
-            document.getElementById('btnDelEv').style.display = eventObj ? 'block' : 'none';
-            
+
+            document.getElementById('btnDelEv').style.display = eventObj ? 'inline-block' : 'none';
             document.getElementById('eventModal').classList.add('active');
         }
 
@@ -790,74 +1299,140 @@
         function saveEvent() {
             const name = document.getElementById('evName').value.trim();
             const grpId = document.getElementById('evGroup').value;
-            const sDay = parseInt(document.getElementById('evStartDay').value);
-            const eDay = parseInt(document.getElementById('evEndDay').value);
+            const startDateStr = document.getElementById('evStartDate').value;
+            const endDateStr = document.getElementById('evEndDate').value || startDateStr;
             const time = document.getElementById('evTime').value;
-            
-            if(!name || isNaN(sDay) || isNaN(eDay)) return alert("入力が正しくありません。");
+
+            if (!name) {
+                showToast('イベント名を入力してください', 'error');
+                return;
+            }
+            if (!startDateStr) {
+                showToast('開始日を指定してください', 'error');
+                return;
+            }
+
+            // Ensure target group has a baseDate
+            const targetGroup = groups.find(g => g.id === grpId);
+            if (!targetGroup) return;
+            if (!targetGroup.baseDate) {
+                targetGroup.baseDate = startDateStr;
+            }
+
+            const sDay = getRelativeDay(grpId, startDateStr);
 
             if (currentEditEvId) {
                 const ev = events.find(e => e.id === currentEditEvId);
-                if(ev) {
-                    ev.text = name; ev.groupId = grpId; ev.color = selectedColor; ev.day = sDay; ev.time = time;
+                if (ev) {
+                    ev.text = name;
+                    ev.groupId = grpId;
+                    ev.color = selectedColor;
+                    ev.day = sDay;
+                    ev.time = time;
                 }
+                showToast('イベントを更新しました', 'success');
             } else {
-                const repType = document.getElementById('evRepeatType').value;
-                const repInt = parseInt(document.getElementById('evRepeatInt').value);
-                const repWk = parseInt(document.getElementById('evRepeatWeek').value);
+                const eDay = getRelativeDay(grpId, endDateStr);
+                if (eDay < sDay) {
+                    showToast('終了日は開始日以降の日付を指定してください', 'error');
+                    return;
+                }
 
-                for(let d=sDay; d<=eDay; d++) {
+                const repType = document.getElementById('evRepeatType').value;
+                const repInt = Math.max(1, parseInt(document.getElementById('evRepeatInt').value, 10) || 1);
+                const repWk = parseInt(document.getElementById('evRepeatWeek').value, 10);
+
+                let addedCount = 0;
+                for (let d = sDay; d <= eDay; d++) {
                     let shouldAdd = false;
-                    if(repType === 'none') shouldAdd = true;
-                    else if(repType === 'interval' && (d - sDay)%repInt === 0) shouldAdd = true;
-                    else if(repType === 'weekly') {
+                    if (repType === 'none') {
+                        shouldAdd = true;
+                    } else if (repType === 'interval' && (d - sDay) % repInt === 0) {
+                        shouldAdd = true;
+                    } else if (repType === 'weekly') {
                         const absDate = getAbsoluteDate(grpId, d);
-                        if(absDate && absDate.getDay() === repWk) shouldAdd = true;
+                        if (absDate && absDate.getDay() === repWk) shouldAdd = true;
                     }
-                    if(shouldAdd) {
-                        events.push({ id: `e_${Date.now()}_${Math.random().toString(36).substr(2,5)}`, groupId: grpId, day: d, text: name, color: selectedColor, time });
+
+                    if (shouldAdd) {
+                        events.push({
+                            id: `e_${Date.now()}_${addedCount}_${Math.random().toString(36).slice(2, 6)}`,
+                            groupId: grpId,
+                            day: d,
+                            text: name,
+                            color: selectedColor,
+                            time
+                        });
+                        addedCount++;
                     }
                 }
+
+                if (addedCount === 0) {
+                    showToast('指定条件に一致する日付がありませんでした', 'error');
+                    return;
+                }
+                showToast(`${addedCount}件のイベントを追加しました`, 'success');
             }
-            saveData(); updateAllViews(); closeModals();
+
+            saveData();
+            updateAllViews();
+            closeModals();
         }
 
-        function deleteEvent() {
-            if(confirm("削除しますか？")) {
+        function confirmDeleteEvent() {
+            openConfirmModal('イベントの削除', 'このイベントを削除してもよろしいですか？', () => {
                 events = events.filter(e => e.id !== currentEditEvId);
-                saveData(); updateAllViews(); closeModals();
-            }
+                saveData();
+                updateAllViews();
+                closeModals();
+                showToast('イベントを削除しました', 'info');
+            });
         }
 
+        // --- Group Modal ---
         function openGroupModal(id = null) {
             currentEditGrId = id;
             document.getElementById('modalGroupTitle').innerText = id ? 'グループ編集' : '新規グループ作成';
             const gr = id ? groups.find(g => g.id === id) : null;
             document.getElementById('grName').value = gr ? gr.name : '';
-            document.getElementById('grDate').value = gr ? gr.baseDate : formatDate(new Date());
-            document.getElementById('btnDelGr').style.display = id ? 'block' : 'none';
+            document.getElementById('grDate').value = gr ? (gr.baseDate || '') : SEASON7_START;
+            document.getElementById('btnDelGr').style.display = id ? 'inline-block' : 'none';
             document.getElementById('groupModal').classList.add('active');
         }
 
         function saveGroup() {
             const name = document.getElementById('grName').value.trim();
             const date = document.getElementById('grDate').value;
-            if(!name) return alert("グループ名を入力してください。");
-            
-            if(currentEditGrId) {
+            if (!name) {
+                showToast('グループ名を入力してください', 'error');
+                return;
+            }
+
+            if (currentEditGrId) {
                 const gr = groups.find(g => g.id === currentEditGrId);
-                if(gr) { gr.name = name; gr.baseDate = date; }
+                if (gr) {
+                    gr.name = name;
+                    gr.baseDate = date;
+                }
+                showToast('グループを更新しました', 'success');
             } else {
                 groups.push({ id: `g_${Date.now()}`, name, baseDate: date });
+                showToast('新しいグループを作成しました', 'success');
             }
-            saveData(); updateAllViews(); closeModals();
+            saveData();
+            updateAllViews();
+            closeModals();
         }
-        function deleteGroup() {
-            if(confirm("グループ内のイベントもすべて削除されます。よろしいですか？")) {
+
+        function confirmDeleteGroup() {
+            openConfirmModal('グループの削除', 'このグループと所属するすべてのイベントが削除されます。よろしいですか？', () => {
                 events = events.filter(e => e.groupId !== currentEditGrId);
                 groups = groups.filter(g => g.id !== currentEditGrId);
-                saveData(); updateAllViews(); closeModals();
-            }
+                saveData();
+                updateAllViews();
+                closeModals();
+                showToast('グループを削除しました', 'info');
+            });
         }
 
         function closeModals() {
@@ -869,114 +1444,103 @@
             stampTemplate = { text, color, groupId, time: '' };
             document.getElementById('stampName').innerText = text;
             document.getElementById('stampModeBar').classList.remove('hidden');
-            // Go to monthly to ease stamping
             document.querySelector('[data-target="view-monthly"]').click();
         }
+
         function exitStampMode() {
             stampTemplate = null;
             document.getElementById('stampModeBar').classList.add('hidden');
         }
 
         // --- Notifications ---
-        window.requestNotificationPermission = function() {
-            if (!("Notification" in window)) {
-                alert("このブラウザはデスクトップ通知をサポートしていません。");
-            } else if (Notification.permission === "granted") {
-                alert("通知は既に許可されています。予定時刻の15分前に通知されます。");
-            } else if (Notification.permission !== "denied") {
+        function requestNotificationPermission() {
+            if (!('Notification' in window)) {
+                showToast('このブラウザは通知をサポートしていません', 'error');
+            } else if (Notification.permission === 'granted') {
+                showToast('通知はオンになっています（予定15分前に通知）', 'success');
+            } else if (Notification.permission !== 'denied') {
                 Notification.requestPermission().then(permission => {
-                    if (permission === "granted") alert("通知を許可しました。");
+                    if (permission === 'granted') {
+                        showToast('ブラウザ通知を許可しました', 'success');
+                    } else {
+                        showToast('通知がブロックされました', 'error');
+                    }
                 });
+            } else {
+                showToast('ブラウザ設定から通知を許可してください', 'error');
             }
-        };
+        }
 
         function startNotificationService() {
-            if (Notification.permission !== "granted") return;
+            if (!('Notification' in window)) return;
             setInterval(() => {
+                if (Notification.permission !== 'granted') return;
                 const now = new Date();
-                const actualEvents = getActualDates(events);
-                const todayStr = now.toISOString().split('T')[0];
-                
-                const upcoming = actualEvents.filter(e => {
-                    if (e.actualDate !== todayStr || !e.time) return false;
-                    const [hh, mm] = e.time.split(':');
-                    const eventTime = new Date();
-                    eventTime.setHours(hh, mm, 0, 0);
-                    const diffMins = (eventTime - now) / (1000 * 60);
-                    return diffMins > 14 && diffMins <= 15;
-                });
+                const todaysEvents = getEventsForDate(now);
 
-                upcoming.forEach(e => {
-                    new Notification("イベント間もなく開始！", {
-                        body: `${e.time} から「${e.text}」が始まります。`,
-                    });
+                todaysEvents.forEach(e => {
+                    if (!e.time) return;
+                    const [hh, mm] = e.time.split(':').map(Number);
+                    const eventTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0);
+                    const diffMins = (eventTime - now) / 60000;
+                    if (diffMins > 14 && diffMins <= 15) {
+                        new Notification('イベント間もなく開始！', {
+                            body: `${e.time} から「${e.text}」が始まります。`
+                        });
+                    }
                 });
             }, 60000);
         }
 
-        // --- Export / Sharing ---
+        // --- Export & Announce ---
+        function copyTextFallback(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            return ok;
+        }
+
         function exportTSV() {
-            if(events.length === 0) return alert("データがありません。");
-            let tsv = "日付\tグループ\tDay\t時間\tイベント名\n";
-            
-            // Get overall start and end dates
-            let minD = new Date(2100,0,1).getTime(), maxD = new Date(1970,0,1).getTime();
+            if (events.length === 0) {
+                showToast('出力するデータがありません', 'error');
+                return;
+            }
+            let tsv = '日付\tグループ\t時間\tイベント名\n';
+
+            let minTime = Infinity;
+            let maxTime = -Infinity;
             events.forEach(e => {
                 const d = getAbsoluteDate(e.groupId, e.day);
-                if(d) { minD = Math.min(minD, d.getTime()); maxD = Math.max(maxD, d.getTime()); }
+                if (d) {
+                    minTime = Math.min(minTime, d.getTime());
+                    maxTime = Math.max(maxTime, d.getTime());
+                }
             });
-            if (minD > maxD) return;
+            if (minTime > maxTime) return;
 
-            const st = new Date(minD), ed = new Date(maxD);
-            const diff = (ed - st)/86400000;
+            const st = new Date(minTime);
+            const ed = new Date(maxTime);
+            const diff = Math.round((ed - st) / 86400000);
 
-            for(let i=0; i<=diff; i++) {
-                const cur = new Date(st); cur.setDate(cur.getDate()+i);
+            for (let i = 0; i <= diff; i++) {
+                const cur = new Date(st.getFullYear(), st.getMonth(), st.getDate() + i);
                 const evs = getEventsForDate(cur);
                 evs.forEach(e => {
                     const g = groups.find(x => x.id === e.groupId);
-                    tsv += `${formatDate(cur)}\t${g?g.name:'-'}\t${e.day}\t${e.time||''}\t${e.text}\n`;
+                    tsv += `${formatDate(cur)}\t${g ? g.name : '-'}\t${e.time || ''}\t${e.text}\n`;
                 });
             }
 
-            try {
-                navigator.clipboard.writeText(tsv);
-                alert("スプレッドシート用データをクリップボードにコピーしました！\nGoogle Sheets等に貼り付けてください。");
-            } catch(e) {
-                // Fallback for iFrame
-                const t = document.createElement("textarea");
-                t.value = tsv; document.body.appendChild(t); t.select(); document.execCommand("copy"); document.body.removeChild(t);
-                alert("コピーしました！");
+            if (copyTextFallback(tsv)) {
+                showToast('TSVデータをクリップボードにコピーしました', 'success');
+            } else {
+                showToast('コピーに失敗しました', 'error');
             }
-        }
-
-        function exportICS() {
-            let ics = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//SeasonBoard//JP\nCALSCALE:GREGORIAN\n";
-            events.forEach(e => {
-                const d = getAbsoluteDate(e.groupId, e.day);
-                if(!d) return;
-                let startStr="", endStr="";
-                if (e.time) {
-                    const [h, m] = e.time.split(':'); d.setHours(h, m, 0);
-                    const endD = new Date(d.getTime() + 3600000); // +1hr
-                    startStr = d.toISOString().replace(/[-:]/g,'').split('.')[0]+"Z";
-                    endStr = endD.toISOString().replace(/[-:]/g,'').split('.')[0]+"Z";
-                } else {
-                    const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), dd = String(d.getDate()).padStart(2,'0');
-                    const nD = new Date(d); nD.setDate(nD.getDate()+1);
-                    startStr = `${y}${m}${dd}`;
-                    endStr = `${nD.getFullYear()}${String(nD.getMonth()+1).padStart(2,'0')}${String(nD.getDate()).padStart(2,'0')}`;
-                }
-                ics += "BEGIN:VEVENT\nUID:"+e.id+"@seasonboard\nDTSTAMP:"+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+"Z\n";
-                if(e.time) ics += `DTSTART:${startStr}\nDTEND:${endStr}\n`;
-                else ics += `DTSTART;VALUE=DATE:${startStr}\nDTEND;VALUE=DATE:${endStr}\n`;
-                ics += `SUMMARY:${e.text}\nBEGIN:VALARM\nACTION:DISPLAY\nDESCRIPTION:Remind\nTRIGGER:${e.time?'-PT15M':'-P1D'}\nEND:VALARM\nEND:VEVENT\n`;
-            });
-            ics += "END:VCALENDAR";
-            const blob = new Blob([ics], {type: 'text/calendar;charset=utf-8'});
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a'); a.href = url; a.download = 'season_events.ics'; a.click();
-            URL.revokeObjectURL(url);
         }
 
         function openAnnounceModal() {
@@ -984,37 +1548,53 @@
             generateAnnounce();
             document.getElementById('announceModal').classList.add('active');
         }
+
         function generateAnnounce() {
             const dateStr = document.getElementById('announceDate').value;
-            if(!dateStr) return;
-            const d = new Date(dateStr);
-            const days = ['日','月','火','水','木','金','土'];
-            let txt = `【本日の予定】 ${d.getMonth()+1}月${d.getDate()}日(${days[d.getDay()]})\n`;
-            
-            let badges = [];
-            groups.forEach(g => {
-                const r = getRelativeDay(g.id, d);
-                if(r && r>=1 && r<=56) badges.push(`[${g.name}: Day ${r}]`);
-            });
-            if(badges.length) txt += badges.join(' ') + "\n\n";
+            if (!dateStr) return;
+            const d = parseLocalDate(dateStr);
+            const days = ['日', '月', '火', '水', '木', '金', '土'];
+            let txt = `【本日の予定】 ${d.getMonth() + 1}月${d.getDate()}日(${days[d.getDay()]})\n\n`;
 
             const evs = getEventsForDate(d);
-            if(evs.length === 0) txt += "予定はありません。\n";
-            else {
-                evs.forEach(e => { txt += `・${e.time ? e.time+' ' : ''}${e.text}\n`; });
+            if (evs.length === 0) {
+                txt += '予定はありません。\n';
+            } else {
+                evs.forEach(e => {
+                    txt += `・${e.time ? e.time + ' ' : ''}${e.text}\n`;
+                });
             }
             document.getElementById('announceText').value = txt;
         }
+
         function copyAnnounce() {
-            const t = document.getElementById('announceText');
-            t.select(); document.execCommand("copy");
-            alert("コピーしました！Discord等に貼り付けて共有してください。");
+            const txt = document.getElementById('announceText').value;
+            if (copyTextFallback(txt)) {
+                showToast('お知らせテキストをコピーしました', 'success');
+            } else {
+                showToast('コピーに失敗しました', 'error');
+            }
         }
 
         function confirmReset() {
-            if(confirm("現在のスケジュールを全て消去し、初期状態にリセットしますか？")) {
-                initPresetData(); updateAllViews();
-            }
+            openConfirmModal(
+                'スケジュールのリセット',
+                '現在のスケジュールをすべて消去し、「シーズン7（12/7開始）」の初期状態に戻しますか？',
+                () => {
+                    initPresetData();
+                    updateAllViews();
+                    showToast('シーズン7の初期状態にリセットしました', 'info');
+                }
+            );
+        }
+
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
     </script>
 </body>
