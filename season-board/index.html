@@ -388,7 +388,7 @@
                 </button>
             </div>
             <p class="text-xs text-slate-400 mb-5 leading-relaxed">
-                各グループの開始日を変更すると、所属する全イベントの日程が連動してシフトします。各イベントの「スタンプ」を押すと、カレンダー上の任意の日付をタップして連続配置できます。
+                各グループの開始日を変更すると、所属する全イベントの日程が連動してシフトします。各イベントの「編集」から名前・色・開催日程をまとめて修正でき、「スタンプ」を押すとカレンダー上の任意の日付に連続配置できます。
             </p>
             <div id="groupsContainer" class="space-y-5"></div>
         </div>
@@ -433,26 +433,31 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label id="evStartDateLabel" class="block text-xs font-semibold text-slate-300 mb-1.5">開始日</label>
-                        <input type="date" id="evStartDate" onchange="syncEndDate()" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:border-indigo-500 focus:outline-none">
+                        <input type="date" id="evStartDate" onchange="onEventDateChange()" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:border-indigo-500 focus:outline-none">
                     </div>
                     <div id="evEndDateWrap">
-                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">終了日</label>
-                        <input type="date" id="evEndDate" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:border-indigo-500 focus:outline-none">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-semibold text-slate-300">終了日 <span class="text-[10px] font-normal text-slate-400">(任意)</span></label>
+                            <button type="button" id="btnClearEndDate" onclick="clearEventEndDate()" class="text-[10px] text-indigo-300 hover:text-indigo-200 transition-colors hidden">指定なしにする</button>
+                        </div>
+                        <input type="date" id="evEndDate" onchange="updateEventDateHint()" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:border-indigo-500 focus:outline-none">
                     </div>
                 </div>
+                <p id="evDateHint" class="text-[11px] text-indigo-300/85 bg-indigo-500/10 border border-indigo-400/20 rounded-xl px-3 py-2 leading-relaxed"></p>
 
                 <div>
                     <label class="block text-xs font-semibold text-slate-300 mb-1.5">開始時間 (任意)</label>
                     <input type="time" id="evTime" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none">
                 </div>
 
-                <!-- Repeat Options (New event only) -->
+                <!-- Repeat Options (New event or Recurring rule) -->
                 <div id="evRepeatSec" class="border-t border-white/[0.08] pt-3.5">
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">繰り返し (開始日〜終了日の期間内)</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">繰り返し設定</label>
                     <select id="evRepeatType" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none mb-2.5" onchange="toggleRepeatFields()">
-                        <option value="none">毎日 (連続追加) / 単日のみ</option>
-                        <option value="interval">指定日数おき</option>
-                        <option value="weekly">毎週指定の曜日</option>
+                        <option value="none">繰り返しなし（終了日指定時は連続追加）</option>
+                        <option value="daily">毎日（終了日なしで継続）</option>
+                        <option value="interval">指定日数おき（終了日なしで継続可）</option>
+                        <option value="weekly">毎週指定の曜日（終了日なしで継続可）</option>
                     </select>
                     <div id="evRepeatIntDiv" class="hidden">
                         <label class="block text-xs text-slate-400 mb-1">間隔（例: 2 = 1日おき）</label>
@@ -473,10 +478,15 @@
                 </div>
             </div>
 
-            <div class="mt-6 pt-3 border-t border-white/[0.08] flex justify-between items-center">
-                <button id="btnDelEv" onclick="confirmDeleteEvent()" class="text-xs font-semibold text-rose-400 px-3 py-2 hover:bg-rose-500/15 rounded-xl transition-colors">
-                    削除
-                </button>
+            <div class="mt-6 pt-3 border-t border-white/[0.08] flex flex-wrap justify-between items-center gap-2">
+                <div class="flex items-center gap-1">
+                    <button id="btnDelEv" onclick="confirmDeleteEvent()" class="text-xs font-semibold text-rose-400 px-3 py-2 hover:bg-rose-500/15 rounded-xl transition-colors">
+                        削除
+                    </button>
+                    <button id="btnExcludeDay" onclick="confirmExcludeRuleDay()" class="text-xs font-semibold text-amber-300 px-2.5 py-2 hover:bg-amber-500/15 rounded-xl transition-colors hidden">
+                        この日のみ削除
+                    </button>
+                </div>
                 <div class="flex gap-2 ml-auto">
                     <button onclick="closeModals()" class="px-4 py-2 text-xs sm:text-sm font-medium bg-white/5 hover:bg-white/10 rounded-xl text-slate-300 transition-colors">キャンセル</button>
                     <button onclick="saveEvent()" class="px-5 py-2 text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-500 rounded-xl text-white shadow-lg shadow-indigo-500/25 transition-colors">保存</button>
@@ -546,6 +556,79 @@
         </div>
     </div>
 
+    <!-- 5. Template Bulk Edit Modal (Edit event across dates from Group Management) -->
+    <div id="templateEditModal" class="modal-overlay" onclick="if(event.target===this) closeModals()">
+        <div class="glass-card border border-white/15 rounded-2xl p-5 w-full max-w-md shadow-2xl overflow-y-auto max-h-[90vh]">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/[0.08]">
+                <div>
+                    <h2 class="text-base font-bold text-white">イベントを一括編集</h2>
+                    <p id="tplEditSubtitle" class="text-[11px] text-indigo-300/80 mt-0.5"></p>
+                </div>
+                <button onclick="closeModals()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">イベント名</label>
+                    <input type="text" id="tplEvName" placeholder="例: 拠点争奪戦" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">所属グループ</label>
+                    <select id="tplEvGroup" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"></select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-2">カラー</label>
+                    <div class="flex flex-wrap gap-2.5" id="tplEvColorPicker"></div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-semibold text-slate-300">開始時間 (一括変更・任意)</label>
+                        <button type="button" onclick="clearTplTime()" class="text-[11px] text-slate-400 hover:text-indigo-300 transition-colors">終日に統一</button>
+                    </div>
+                    <input type="time" id="tplEvTime" onchange="markTplTimeDirty()" class="w-full bg-obsidian-950 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none">
+                    <p id="tplTimeHint" class="text-[11px] text-amber-300/80 mt-1 hidden"></p>
+                </div>
+
+                <!-- Schedule Dates Management -->
+                <div class="border-t border-white/[0.08] pt-3.5">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="block text-xs font-semibold text-slate-300">開催日程 (<span id="tplDatesCount">0</span>日)</label>
+                        <div class="flex items-center gap-1">
+                            <button type="button" onclick="shiftTplDates(-7)" class="text-[10px] font-semibold bg-white/5 hover:bg-white/15 text-slate-300 px-2 py-1 rounded-md transition-colors">-7日</button>
+                            <button type="button" onclick="shiftTplDates(-1)" class="text-[10px] font-semibold bg-white/5 hover:bg-white/15 text-slate-300 px-2 py-1 rounded-md transition-colors">-1日</button>
+                            <button type="button" onclick="shiftTplDates(1)" class="text-[10px] font-semibold bg-white/5 hover:bg-white/15 text-slate-300 px-2 py-1 rounded-md transition-colors">+1日</button>
+                            <button type="button" onclick="shiftTplDates(7)" class="text-[10px] font-semibold bg-white/5 hover:bg-white/15 text-slate-300 px-2 py-1 rounded-md transition-colors">+7日</button>
+                        </div>
+                    </div>
+
+                    <!-- Add Single Date -->
+                    <div class="flex gap-2 mb-2.5">
+                        <input type="date" id="tplAddDate" class="flex-1 bg-obsidian-950 border border-white/15 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-white focus:border-indigo-500 focus:outline-none">
+                        <button type="button" onclick="addTplDraftDate()" class="px-3 py-1.5 text-xs font-semibold bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-200 border border-indigo-400/30 rounded-xl transition-colors whitespace-nowrap">+ 日程追加</button>
+                    </div>
+
+                    <!-- Active Dates Chips -->
+                    <div id="tplDatesList" class="max-h-36 overflow-y-auto bg-obsidian-950/70 border border-white/[0.08] rounded-xl p-2 flex flex-wrap gap-1.5"></div>
+                </div>
+            </div>
+
+            <div class="mt-6 pt-3 border-t border-white/[0.08] flex justify-between items-center">
+                <button type="button" onclick="confirmDeleteTemplateEvents()" class="text-xs font-semibold text-rose-400 px-3 py-2 hover:bg-rose-500/15 rounded-xl transition-colors">
+                    すべて削除
+                </button>
+                <div class="flex gap-2 ml-auto">
+                    <button type="button" onclick="closeModals()" class="px-4 py-2 text-xs sm:text-sm font-medium bg-white/5 hover:bg-white/10 rounded-xl text-slate-300 transition-colors">キャンセル</button>
+                    <button type="button" onclick="saveTemplateEdit()" class="px-5 py-2 text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-500 rounded-xl text-white shadow-lg shadow-indigo-500/25 transition-colors">一括保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Stamp Mode Floating Bar -->
     <div id="stampModeBar" class="fixed bottom-24 left-1/2 -translate-x-1/2 bg-gradient-to-r from-indigo-600 to-violet-600 border border-indigo-300/40 text-white px-4 py-2.5 rounded-full shadow-[0_10px_30px_rgba(79,70,229,0.55)] z-50 flex items-center gap-3 hidden max-w-[92vw]">
         <div class="flex items-center gap-2 min-w-0">
@@ -560,6 +643,7 @@
         // --- Constants & State ---
         const LS_GROUPS = 'sb_master_groups_v2';
         const LS_EVENTS = 'sb_master_events_v2';
+        const LS_RULES = 'sb_master_rules_v2';
         const OLD_LS_GROUPS = 'sb_master_groups';
         const OLD_LS_EVENTS = 'sb_master_events';
         const SEASON7_START = '2026-12-07';
@@ -578,8 +662,11 @@
 
         let groups = []; // { id, name, baseDate(YYYY-MM-DD) }
         let events = []; // { id, groupId, day, text, color, time }
+        let recurringRules = []; // { id, groupId, startDay, endDay(null=no end), text, color, time, repeatType, interval, weekday, excludedDays[] }
 
         let currentEditEvId = null;
+        let currentEditRuleId = null;
+        let currentEditRuleTargetDay = null;
         let currentEditGrId = null;
         let selectedColor = PRESET_COLORS[0];
         let stampTemplate = null;
@@ -587,9 +674,15 @@
         let monthlyWideMode = false;
         let confirmCallback = null;
 
+        // Bulk template edit state
+        let tplOriginalIds = [];
+        let tplDraftItems = []; // { id, dateStr, time }
+        let tplSelectedColor = PRESET_COLORS[0];
+        let tplTimeDirty = false;
+
         // Track rendered monthly range (year, monthIndex)
-        let monthStartCursor = null;
-        let monthEndCursor = null;
+        let monthlyStartDate = null;
+        let monthlyEndDate = null;
 
         // --- Initialization ---
         document.addEventListener('DOMContentLoaded', () => {
@@ -599,95 +692,65 @@
             startNotificationService();
         });
 
-        // --- Toast & Custom Confirm Utilities ---
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toastContainer');
-            const el = document.createElement('div');
-            const styles = {
-                success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100',
-                error: 'bg-rose-950/95 border-rose-500/40 text-rose-100',
-                info: 'bg-obsidian-800/95 border-indigo-400/35 text-slate-100'
-            };
-            el.className = `toast-item px-4 py-2.5 rounded-xl border shadow-2xl backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-2 ${styles[type] || styles.info}`;
-            el.innerText = message;
-            container.appendChild(el);
-
-            setTimeout(() => {
-                el.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
-                el.style.opacity = '0';
-                el.style.transform = 'translateX(16px)';
-                setTimeout(() => el.remove(), 260);
-            }, 3000);
-        }
-
-        function openConfirmModal(title, message, onConfirm) {
-            document.getElementById('confirmTitle').innerText = title;
-            document.getElementById('confirmMessage').innerText = message;
-            confirmCallback = onConfirm;
-            document.getElementById('confirmModal').classList.add('active');
-        }
-
-        function closeConfirmModal() {
-            document.getElementById('confirmModal').classList.remove('active');
-            confirmCallback = null;
-        }
-
-        document.getElementById('confirmOkBtn').addEventListener('click', () => {
-            const cb = confirmCallback;
-            closeConfirmModal();
-            if (cb) cb();
-        });
-
-        // --- Data Loading & Preset Initialization ---
         function loadData() {
             try {
                 const grData = localStorage.getItem(LS_GROUPS);
                 const evData = localStorage.getItem(LS_EVENTS);
-
+                const ruleData = localStorage.getItem(LS_RULES);
                 if (grData && evData) {
                     groups = JSON.parse(grData);
                     events = JSON.parse(evData);
-                } else {
-                    // Migrate from old localStorage if present, consolidating into Season 7 (2026-12-07)
-                    const oldGr = localStorage.getItem(OLD_LS_GROUPS);
-                    const oldEv = localStorage.getItem(OLD_LS_EVENTS);
-                    if (oldGr && oldEv) {
-                        const parsedOldEv = JSON.parse(oldEv);
+                    recurringRules = ruleData ? JSON.parse(ruleData) : [];
+                    return;
+                }
+
+                // Migrate legacy data into unified Season 7 group if present
+                const oldGrData = localStorage.getItem(OLD_LS_GROUPS);
+                const oldEvData = localStorage.getItem(OLD_LS_EVENTS);
+                if (oldGrData && oldEvData) {
+                    const parsedOldEvents = JSON.parse(oldEvData);
+                    if (Array.isArray(parsedOldEvents) && parsedOldEvents.length > 0) {
                         groups = [{ id: 'g_season7', name: 'シーズン7', baseDate: SEASON7_START }];
-                        events = parsedOldEv.map(e => ({
-                            ...e,
-                            groupId: 'g_season7'
+                        events = parsedOldEvents.map((e, idx) => ({
+                            id: e.id || `e_mig_${idx}`,
+                            groupId: 'g_season7',
+                            day: Number(e.day) || 1,
+                            text: e.text || 'イベント',
+                            color: e.color || PRESET_COLORS[0],
+                            time: e.time || ''
                         }));
+                        recurringRules = [];
                         saveData();
-                    } else {
-                        initPresetData();
+                        return;
                     }
                 }
             } catch (err) {
-                console.error('Data load error:', err);
-                initPresetData();
+                console.error('データ読み込みエラー:', err);
             }
+            initPresetData();
         }
 
         function saveData() {
             try {
                 localStorage.setItem(LS_GROUPS, JSON.stringify(groups));
                 localStorage.setItem(LS_EVENTS, JSON.stringify(events));
+                localStorage.setItem(LS_RULES, JSON.stringify(recurringRules));
             } catch (err) {
+                console.error('データ保存エラー:', err);
                 showToast('データの保存に失敗しました', 'error');
             }
         }
 
-        // Single unified group "シーズン7" starting on 2026-12-07
         function initPresetData() {
             groups = [
                 { id: 'g_season7', name: 'シーズン7', baseDate: SEASON7_START }
             ];
             events = [];
-
+            recurringRules = [];
+            let seq = 1;
             const add = (day, text, color) => {
                 events.push({
-                    id: `e_${day}_${Math.random().toString(36).slice(2, 8)}`,
+                    id: `e_s7_${day}_${seq++}`,
                     groupId: 'g_season7',
                     day,
                     text,
@@ -723,7 +786,7 @@
                 if (d === 49) add(d, '陣営対決', c.pvp);
                 if ([5, 6, 12, 13, 19, 20, 26, 27, 33, 34, 40, 41, 47, 48, 54, 55].includes(d)) add(d, '砂漠の戦場', c.desert);
 
-                // Expedition events unified into Season 7
+                // Expedition events unified into Season 7 group
                 if (d >= 4 && d <= 17) add(d, '世界遠征 1期', c.exp);
                 if (d >= 18 && d <= 31) add(d, '世界遠征 2期', c.exp);
                 if (d >= 32 && d <= 49) add(d, '世界遠征 3期', c.exp);
@@ -733,24 +796,31 @@
         }
 
         // --- Date Utilities (Timezone-safe local parsing) ---
-        function formatDate(d) {
-            if (!d) return '';
-            const yy = d.getFullYear();
-            const mm = String(d.getMonth() + 1).padStart(2, '0');
-            const dd = String(d.getDate()).padStart(2, '0');
-            return `${yy}-${mm}-${dd}`;
+        function parseLocalDate(val) {
+            if (!val) return null;
+            if (val instanceof Date) {
+                return new Date(val.getFullYear(), val.getMonth(), val.getDate());
+            }
+            const parts = String(val).split('-').map(Number);
+            if (parts.length !== 3 || parts.some(isNaN)) return null;
+            return new Date(parts[0], parts[1] - 1, parts[2]);
         }
 
-        function parseLocalDate(dateStr) {
-            if (!dateStr) return null;
-            const [y, m, d] = dateStr.split('-').map(Number);
-            return new Date(y, m - 1, d);
+        function formatDate(d) {
+            if (!d) return '';
+            const dt = parseLocalDate(d);
+            if (!dt) return '';
+            const yy = dt.getFullYear();
+            const mm = String(dt.getMonth() + 1).padStart(2, '0');
+            const dd = String(dt.getDate()).padStart(2, '0');
+            return `${yy}-${mm}-${dd}`;
         }
 
         function getAbsoluteDate(groupId, day) {
             const gr = groups.find(g => g.id === groupId);
             if (!gr || !gr.baseDate) return null;
             const d = parseLocalDate(gr.baseDate);
+            if (!d) return null;
             d.setDate(d.getDate() + (day - 1));
             return d;
         }
@@ -759,25 +829,101 @@
             const gr = groups.find(g => g.id === groupId);
             if (!gr || !gr.baseDate) return null;
             const start = parseLocalDate(gr.baseDate);
-            const target = typeof absDate === 'string'
-                ? parseLocalDate(absDate)
-                : new Date(absDate.getFullYear(), absDate.getMonth(), absDate.getDate());
+            const target = parseLocalDate(absDate);
+            if (!start || !target) return null;
             return Math.round((target - start) / 86400000) + 1;
         }
 
         function getEventsForDate(date) {
             let res = [];
+            const localD = parseLocalDate(date);
+            if (!localD) return res;
+            const dow = localD.getDay();
+
             groups.forEach(g => {
                 if (!g.baseDate) return;
-                const rDay = getRelativeDay(g.id, date);
+                const rDay = getRelativeDay(g.id, localD);
+                if (rDay === null) return;
+
+                // Fixed single/multi-day events
                 const evs = events.filter(e => e.groupId === g.id && e.day === rDay);
                 res = res.concat(evs);
+
+                // Ongoing / open-ended recurring rules
+                recurringRules.forEach(rule => {
+                    if (rule.groupId !== g.id) return;
+                    if (rDay < rule.startDay) return;
+                    if (rule.endDay !== null && rule.endDay !== undefined && rDay > rule.endDay) return;
+                    if (Array.isArray(rule.excludedDays) && rule.excludedDays.includes(rDay)) return;
+
+                    let matches = false;
+                    if (rule.repeatType === 'daily') {
+                        matches = true;
+                    } else if (rule.repeatType === 'interval') {
+                        const step = Math.max(1, Number(rule.interval) || 1);
+                        matches = (rDay - rule.startDay) % step === 0;
+                    } else if (rule.repeatType === 'weekly') {
+                        matches = dow === Number(rule.weekday);
+                    }
+
+                    if (matches) {
+                        res.push({
+                            id: `rule::${rule.id}::${rDay}`,
+                            groupId: rule.groupId,
+                            day: rDay,
+                            text: rule.text,
+                            color: rule.color,
+                            time: rule.time || '',
+                            isRecurring: true,
+                            ruleId: rule.id
+                        });
+                    }
+                });
             });
             return res.sort((a, b) => (a.time || '24:00').localeCompare(b.time || '24:00'));
         }
 
-        // --- UI Setup ---
+        // --- Custom Toast & Confirm Dialog ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100',
+                error: 'bg-rose-950/95 border-rose-500/40 text-rose-100',
+                info: 'bg-obsidian-800/95 border-indigo-400/40 text-slate-100'
+            };
+            toast.className = `toast-item px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-xl backdrop-blur-md flex items-center gap-2 ${styles[type] || styles.info}`;
+            toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(16px)';
+                setTimeout(() => toast.remove(), 260);
+            }, 2800);
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmTitle').innerText = title;
+            document.getElementById('confirmMessage').innerText = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirmModal').classList.add('active');
+        }
+
+        function closeConfirmModal() {
+            confirmCallback = null;
+            document.getElementById('confirmModal').classList.remove('active');
+        }
+
+        // --- UI Setup & Navigation ---
         function setupUI() {
+            document.getElementById('confirmOkBtn').addEventListener('click', () => {
+                const fn = confirmCallback;
+                closeConfirmModal();
+                if (typeof fn === 'function') fn();
+            });
+
             document.querySelectorAll('.tab-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
                     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -788,160 +934,162 @@
                 });
             });
 
-            // Default horizontal range: 2026-12-07 (or today) to +14 days
-            const defaultStart = parseLocalDate(groups[0]?.baseDate || formatDate(new Date()));
-            const defaultEnd = new Date(defaultStart);
-            defaultEnd.setDate(defaultEnd.getDate() + 13);
-            document.getElementById('hCalStart').value = formatDate(defaultStart);
-            document.getElementById('hCalEnd').value = formatDate(defaultEnd);
+            // Horizontal view default range: Season 7 start (or today) + 14 days
+            const startDefault = parseLocalDate(SEASON7_START) || new Date();
+            const endDefault = new Date(startDefault.getFullYear(), startDefault.getMonth(), startDefault.getDate() + 14);
+            document.getElementById('hCalStart').value = formatDate(startDefault);
+            document.getElementById('hCalEnd').value = formatDate(endDefault);
         }
 
         function updateAllViews() {
             destroySortables();
-            const activeView = document.querySelector('.view-section.active').id;
-            if (activeView === 'view-monthly') renderMonthly(false, false, true);
-            else if (activeView === 'view-horizontal') renderHorizontal();
-            else if (activeView === 'view-weekly') renderWeekly();
-            else if (activeView === 'view-daily') renderDaily();
-            else if (activeView === 'view-templates') renderTemplates();
+            const activeSection = document.querySelector('.view-section.active');
+            if (!activeSection) return;
+            const activeId = activeSection.id;
+            if (activeId === 'view-monthly') renderMonthly(false, false, true);
+            else if (activeId === 'view-horizontal') renderHorizontal();
+            else if (activeId === 'view-weekly') renderWeekly();
+            else if (activeId === 'view-daily') renderDaily();
+            else if (activeId === 'view-templates') renderTemplates();
         }
 
         function destroySortables() {
-            sortableInstances.forEach(s => s.destroy());
+            sortableInstances.forEach(s => {
+                try { s.destroy(); } catch (_) {}
+            });
             sortableInstances = [];
         }
 
-        // Toggle Wide Scroll Mode on Mobile Monthly Calendar
         function toggleMonthlyWideMode() {
             monthlyWideMode = !monthlyWideMode;
             const btn = document.getElementById('btnToggleWide');
             const label = document.getElementById('wideModeLabel');
             if (monthlyWideMode) {
-                label.innerText = '画面幅に収める';
-                btn.classList.add('bg-indigo-600', 'text-white');
+                label.innerText = '標準表示';
+                btn.classList.add('bg-indigo-600', 'text-white', 'border-indigo-400');
                 btn.classList.remove('bg-indigo-500/15', 'text-indigo-200');
             } else {
                 label.innerText = '拡大表示';
-                btn.classList.remove('bg-indigo-600', 'text-white');
+                btn.classList.remove('bg-indigo-600', 'text-white', 'border-indigo-400');
                 btn.classList.add('bg-indigo-500/15', 'text-indigo-200');
             }
-            document.querySelectorAll('.monthly-inner-grid').forEach(el => {
+            document.querySelectorAll('.monthly-grid-inner').forEach(el => {
                 el.classList.toggle('monthly-grid-wide', monthlyWideMode);
             });
         }
 
-        // --- 1. Monthly View (No D○ badges, full event list clearly readable on mobile) ---
+        // --- 1. Monthly View (Full Event Visibility on Mobile, No D○ badges) ---
+        function buildMonthCard(year, monthIndex, todayStr) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'glass-card rounded-2xl p-2 sm:p-4 shadow-xl overflow-x-auto';
+            wrapper.dataset.year = year;
+            wrapper.dataset.month = monthIndex;
+
+            const firstDay = new Date(year, monthIndex, 1).getDay();
+            const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+
+            let html = `
+                <div class="monthly-grid-inner ${monthlyWideMode ? 'monthly-grid-wide' : ''}">
+                    <div class="flex items-center justify-between mb-2.5 sm:mb-3 px-1">
+                        <h3 class="font-display text-base sm:text-lg font-extrabold text-white tracking-tight">
+                            ${year}年 <span class="text-indigo-300">${monthIndex + 1}月</span>
+                        </h3>
+                        <span class="text-[10px] sm:text-xs text-slate-400">${daysInMonth}日間</span>
+                    </div>
+                    <div class="grid grid-cols-7 gap-0.5 sm:gap-1.5 text-center text-[11px] sm:text-xs font-bold text-slate-400 mb-1.5">
+                        <div class="text-rose-400">日</div>
+                        <div>月</div><div>火</div><div>水</div><div>木</div><div>金</div>
+                        <div class="text-sky-400">土</div>
+                    </div>
+                    <div class="grid grid-cols-7 gap-0.5 sm:gap-1.5 items-stretch">
+            `;
+
+            for (let i = 0; i < firstDay; i++) {
+                html += `<div class="min-h-[76px] sm:min-h-[104px] bg-obsidian-950/30 rounded-lg sm:rounded-xl"></div>`;
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const curDate = new Date(year, monthIndex, day);
+                const curStr = formatDate(curDate);
+                const dow = curDate.getDay();
+                const evs = getEventsForDate(curDate);
+                const isToday = curStr === todayStr;
+
+                const dayNumColor = isToday
+                    ? 'bg-indigo-500 text-white px-1.5 py-0.5 rounded-md shadow-sm'
+                    : dow === 0
+                        ? 'text-rose-400'
+                        : dow === 6
+                            ? 'text-sky-400'
+                            : 'text-slate-200';
+
+                const cellStyle = isToday
+                    ? 'bg-indigo-950/45 border-indigo-400/70 ring-1 ring-indigo-500/40'
+                    : 'bg-obsidian-900/65 border-white/[0.06] hover:border-white/15';
+
+                const evHtml = evs.map(e => `
+                    <div class="event-pill text-[10px] sm:text-[11px] font-medium text-white px-1 sm:px-1.5 py-0.5 sm:py-1 rounded-md leading-[1.2] shadow-sm cursor-pointer border border-white/15"
+                         style="background-color:${e.color}"
+                         onclick="event.stopPropagation(); openEventModalById('${e.id}')">
+                        ${e.time ? `<span class="opacity-85 font-mono text-[9px] mr-0.5">${escapeHTML(e.time)}</span>` : ''}${escapeHTML(e.text)}
+                    </div>
+                `).join('');
+
+                html += `
+                    <div class="p-0.5 sm:p-1.5 min-h-[76px] sm:min-h-[104px] rounded-lg sm:rounded-xl border ${cellStyle} flex flex-col cursor-pointer transition-colors"
+                         data-date="${curStr}"
+                         onclick="handleDateCellClick('${curStr}')">
+                        <div class="flex justify-end items-center mb-1 px-0.5">
+                            <span class="font-display text-[11px] sm:text-xs font-bold leading-none ${dayNumColor}">${day}</span>
+                        </div>
+                        <div class="flex-1 flex flex-col gap-0.5 sm:gap-1">
+                            ${evHtml}
+                        </div>
+                    </div>
+                `;
+            }
+
+            html += `</div></div>`;
+            wrapper.innerHTML = html;
+            return wrapper;
+        }
+
         function renderMonthly(prepend = false, append = false, reset = false) {
             const container = document.getElementById('monthlyContainer');
+            const todayStr = formatDate(new Date());
 
             if (reset) {
                 container.innerHTML = '';
-                // Start from Season 7 start month (2026-12) or current month
-                const base = groups[0]?.baseDate ? parseLocalDate(groups[0].baseDate) : new Date();
-                monthStartCursor = new Date(base.getFullYear(), base.getMonth(), 1);
-                monthEndCursor = new Date(base.getFullYear(), base.getMonth(), 1);
-                append = true;
+                // Start from the base month of the first group (or today)
+                const baseD = (groups[0] && groups[0].baseDate) ? parseLocalDate(groups[0].baseDate) : new Date();
+                monthlyStartDate = new Date(baseD.getFullYear(), baseD.getMonth(), 1);
+                monthlyEndDate = new Date(baseD.getFullYear(), baseD.getMonth(), 1);
+
+                for (let i = 0; i < 3; i++) {
+                    const d = new Date(monthlyStartDate.getFullYear(), monthlyStartDate.getMonth() + i, 1);
+                    container.appendChild(buildMonthCard(d.getFullYear(), d.getMonth(), todayStr));
+                    monthlyEndDate = d;
+                }
+                return;
             }
 
-            const renderBlocks = [];
             if (append) {
-                for (let i = 0; i < 3; i++) {
-                    renderBlocks.push(new Date(monthEndCursor.getFullYear(), monthEndCursor.getMonth() + i, 1));
+                for (let i = 1; i <= 2; i++) {
+                    const d = new Date(monthlyEndDate.getFullYear(), monthlyEndDate.getMonth() + i, 1);
+                    container.appendChild(buildMonthCard(d.getFullYear(), d.getMonth(), todayStr));
                 }
-                monthEndCursor = new Date(monthEndCursor.getFullYear(), monthEndCursor.getMonth() + 3, 1);
+                monthlyEndDate = new Date(monthlyEndDate.getFullYear(), monthlyEndDate.getMonth() + 2, 1);
             } else if (prepend) {
                 for (let i = 1; i <= 2; i++) {
-                    const d = new Date(monthStartCursor.getFullYear(), monthStartCursor.getMonth() - i, 1);
-                    renderBlocks.unshift(d);
+                    const d = new Date(monthlyStartDate.getFullYear(), monthlyStartDate.getMonth() - i, 1);
+                    const card = buildMonthCard(d.getFullYear(), d.getMonth(), todayStr);
+                    container.insertBefore(card, container.firstChild);
                 }
-                monthStartCursor = new Date(monthStartCursor.getFullYear(), monthStartCursor.getMonth() - 2, 1);
+                monthlyStartDate = new Date(monthlyStartDate.getFullYear(), monthlyStartDate.getMonth() - 2, 1);
             }
-
-            const todayStr = formatDate(new Date());
-
-            // When prepending, insert in reverse order so chronological order is preserved
-            const blocksToProcess = prepend ? [...renderBlocks].reverse() : renderBlocks;
-
-            blocksToProcess.forEach(d => {
-                const y = d.getFullYear();
-                const m = d.getMonth();
-
-                const wrapper = document.createElement('section');
-                wrapper.className = 'glass-card rounded-2xl p-1.5 sm:p-4 shadow-xl overflow-x-auto';
-                wrapper.dataset.year = y;
-                wrapper.dataset.month = m;
-
-                let html = `
-                    <div class="monthly-inner-grid ${monthlyWideMode ? 'monthly-grid-wide' : ''}">
-                        <div class="flex items-center justify-between px-2 py-2 mb-2">
-                            <h3 class="font-display text-base sm:text-lg font-extrabold text-white tracking-tight">
-                                ${y}年 <span class="text-indigo-400">${m + 1}月</span>
-                            </h3>
-                            <span class="text-[10px] sm:text-xs text-slate-400">${groups.map(g => g.name).join(' / ')}</span>
-                        </div>
-                        <div class="grid grid-cols-7 gap-0.5 sm:gap-1.5 text-center text-[11px] sm:text-xs font-bold text-slate-400 mb-1.5">
-                            <div class="text-rose-400 py-1">日</div>
-                            <div class="py-1">月</div>
-                            <div class="py-1">火</div>
-                            <div class="py-1">水</div>
-                            <div class="py-1">木</div>
-                            <div class="py-1">金</div>
-                            <div class="text-sky-400 py-1">土</div>
-                        </div>
-                        <div class="grid grid-cols-7 gap-0.5 sm:gap-1.5">
-                `;
-
-                const firstDay = new Date(y, m, 1).getDay();
-                const daysInM = new Date(y, m + 1, 0).getDate();
-
-                for (let i = 0; i < firstDay; i++) {
-                    html += `<div class="min-h-[84px] sm:min-h-[110px] bg-obsidian-950/30 rounded-lg sm:rounded-xl border border-white/[0.02]"></div>`;
-                }
-
-                for (let day = 1; day <= daysInM; day++) {
-                    const curDate = new Date(y, m, day);
-                    const curStr = formatDate(curDate);
-                    const dow = curDate.getDay();
-                    const evs = getEventsForDate(curDate);
-                    const isToday = curStr === todayStr;
-
-                    const cellBg = isToday
-                        ? 'bg-indigo-950/55 border-indigo-400/80 ring-1 ring-indigo-400/40'
-                        : 'bg-obsidian-900/65 border-white/[0.06] hover:bg-obsidian-800/75 hover:border-white/15';
-
-                    const dayNumColor = isToday
-                        ? 'bg-indigo-500 text-white px-1.5 py-0.5 rounded-md'
-                        : (dow === 0 ? 'text-rose-400' : (dow === 6 ? 'text-sky-400' : 'text-slate-200'));
-
-                    // Render EVERY event without truncation so mobile users see full names clearly
-                    const evHtml = evs.map(e => `
-                        <div class="event-pill text-[9.5px] sm:text-[11px] font-semibold text-white px-1 sm:px-1.5 py-[2.5px] sm:py-1 rounded-[5px] sm:rounded-md leading-[1.18] sm:leading-tight shadow-sm cursor-pointer border border-white/15"
-                             style="background-color:${e.color}"
-                             onclick="event.stopPropagation(); openEventModalById('${e.id}')">
-                            ${e.time ? `<span class="opacity-90 font-mono text-[8.5px] sm:text-[9.5px] block sm:inline sm:mr-1">${e.time}</span>` : ''}<span>${escapeHTML(e.text)}</span>
-                        </div>
-                    `).join('');
-
-                    html += `
-                        <div data-date="${curStr}" onclick="handleDateCellClick('${curStr}')"
-                             class="p-[3px] sm:p-1.5 min-h-[88px] sm:min-h-[115px] rounded-lg sm:rounded-xl border ${cellBg} flex flex-col cursor-pointer transition-colors">
-                            <div class="flex justify-end items-center mb-1">
-                                <span class="font-display text-[11px] sm:text-xs font-bold leading-none ${dayNumColor}">${day}</span>
-                            </div>
-                            <div class="flex-1 flex flex-col gap-[3px] sm:gap-1">${evHtml}</div>
-                        </div>
-                    `;
-                }
-
-                html += `</div></div>`;
-                wrapper.innerHTML = html;
-
-                if (prepend) container.insertBefore(wrapper, container.firstChild);
-                else container.appendChild(wrapper);
-            });
         }
 
-        // --- 2. Horizontal Calendar (No D○ badges, SortableJS Drag & Drop) ---
+        // --- 2. Horizontal Calendar View ---
         function renderHorizontal() {
             const startStr = document.getElementById('hCalStart').value;
             const endStr = document.getElementById('hCalEnd').value;
@@ -963,40 +1111,53 @@
             const todayStr = formatDate(new Date());
 
             for (let i = 0; i < diff; i++) {
-                const curDate = new Date(start);
-                curDate.setDate(curDate.getDate() + i);
+                const curDate = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
                 const curStr = formatDate(curDate);
                 const dow = curDate.getDay();
                 const isToday = curStr === todayStr;
 
                 const col = document.createElement('div');
-                col.className = `h-col flex flex-col border-r border-white/[0.08] ${isToday ? 'bg-indigo-950/35' : 'bg-obsidian-900/40'}`;
+                col.className = `h-col flex flex-col border-r border-white/[0.07] ${isToday ? 'bg-indigo-950/35' : 'bg-obsidian-900/40'}`;
 
-                const dowColor = dow === 0 ? 'text-rose-400' : (dow === 6 ? 'text-sky-400' : 'text-slate-400');
+                const headerColor = isToday
+                    ? 'text-indigo-300'
+                    : dow === 0
+                        ? 'text-rose-400'
+                        : dow === 6
+                            ? 'text-sky-400'
+                            : 'text-slate-200';
 
                 col.innerHTML = `
-                    <div class="p-3 border-b border-white/[0.08] ${isToday ? 'bg-indigo-900/35' : 'bg-obsidian-950/60'} flex justify-between items-center">
-                        <div class="font-display text-sm font-bold flex items-center gap-1.5 ${isToday ? 'text-indigo-300' : 'text-white'}">
-                            <span>${curDate.getMonth() + 1}/${curDate.getDate()}</span>
-                            <span class="text-xs font-sans ${dowColor}">(${daysOfWeek[dow]})</span>
+                    <div class="p-2.5 border-b border-white/[0.08] bg-obsidian-950/55 flex justify-between items-center">
+                        <div class="font-display text-xs sm:text-sm font-bold ${headerColor}">
+                            ${curDate.getMonth() + 1}/${curDate.getDate()} (${daysOfWeek[dow]})
                         </div>
-                        <button class="text-slate-400 hover:text-white bg-white/5 hover:bg-indigo-600 p-1 rounded-lg transition-colors" onclick="handleDateCellClick('${curStr}')" title="イベント追加">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
+                        <button type="button" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors" onclick="handleDateCellClick('${curStr}')" title="イベント追加">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                         </button>
                     </div>
-                    <div class="day-container flex-1 p-2 flex flex-col gap-1.5 min-h-[340px]" data-date="${curStr}" onclick="if(stampTemplate && event.target===this) handleDateCellClick('${curStr}')"></div>
+                    <div class="day-container flex-1 p-2 flex flex-col gap-1.5 min-h-[260px]" data-date="${curStr}"></div>
                 `;
                 container.appendChild(col);
 
-                const evs = getEventsForDate(curDate);
                 const dayCont = col.querySelector('.day-container');
+                dayCont.addEventListener('click', (evt) => {
+                    if (stampTemplate && evt.target === dayCont) {
+                        handleDateCellClick(curStr);
+                    }
+                });
+
+                const evs = getEventsForDate(curDate);
                 evs.forEach(ev => {
                     const el = document.createElement('div');
-                    el.className = 'magnet-event event-pill rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white shadow border border-white/15 flex flex-col';
+                    el.className = 'magnet-event event-pill rounded-lg px-2.5 py-1.5 text-xs font-medium text-white shadow border border-white/15 flex flex-col';
                     el.style.backgroundColor = ev.color;
                     el.dataset.id = ev.id;
-                    el.innerHTML = `${ev.time ? `<span class="opacity-85 font-mono text-[10px] mb-0.5">${ev.time}</span>` : ''}<span>${escapeHTML(ev.text)}</span>`;
-                    el.onclick = () => openEventModalById(ev.id);
+                    el.innerHTML = `${ev.time ? `<span class="opacity-85 font-mono text-[10px] mb-0.5">${escapeHTML(ev.time)}</span>` : ''}<span>${escapeHTML(ev.text)}</span>`;
+                    el.addEventListener('click', (evt) => {
+                        evt.stopPropagation();
+                        openEventModalById(ev.id);
+                    });
                     dayCont.appendChild(el);
                 });
 
@@ -1010,14 +1171,45 @@
                     onEnd: (evt) => {
                         const evId = evt.item.dataset.id;
                         const toDateStr = evt.to.dataset.date;
+                        if (!evId || !toDateStr) return;
+
+                        // Handle dragging an instance of a recurring rule (move only this day)
+                        if (evId.startsWith('rule::')) {
+                            const parts = evId.split('::');
+                            const ruleId = parts[1];
+                            const origDay = parseInt(parts[2], 10);
+                            const rule = recurringRules.find(r => r.id === ruleId);
+                            if (rule) {
+                                const newRDay = getRelativeDay(rule.groupId, toDateStr);
+                                if (newRDay !== null && newRDay !== origDay) {
+                                    if (!Array.isArray(rule.excludedDays)) rule.excludedDays = [];
+                                    if (!rule.excludedDays.includes(origDay)) rule.excludedDays.push(origDay);
+                                    events.push({
+                                        id: `e_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                                        groupId: rule.groupId,
+                                        day: newRDay,
+                                        text: rule.text,
+                                        color: rule.color,
+                                        time: rule.time || ''
+                                    });
+                                    saveData();
+                                    renderHorizontal();
+                                    showToast('この日の予定のみ別日へ移動しました', 'success');
+                                    return;
+                                }
+                            }
+                            renderHorizontal();
+                            return;
+                        }
+
                         const ev = events.find(e => e.id === evId);
-                        if (ev && toDateStr) {
+                        if (ev) {
                             const newRDay = getRelativeDay(ev.groupId, toDateStr);
                             if (newRDay !== null) {
                                 ev.day = newRDay;
                                 saveData();
                                 renderHorizontal();
-                                showToast(`「${ev.text}」を ${toDateStr} へ移動しました`, 'success');
+                                showToast('イベントの日付を移動しました', 'success');
                             } else {
                                 showToast('対象グループの開始日が未設定のため移動できません', 'error');
                                 renderHorizontal();
@@ -1032,73 +1224,84 @@
         function renderWeekly() {
             const container = document.getElementById('weeklyContainer');
             container.innerHTML = '';
-            const today = new Date();
+            const today = parseLocalDate(new Date());
             const daysOfWeek = ['日', '月', '火', '水', '木', '金', '土'];
 
             for (let i = 0; i < 7; i++) {
                 const cur = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
                 const curStr = formatDate(cur);
                 const evs = getEventsForDate(cur);
-                const dow = cur.getDay();
                 const isToday = i === 0;
-                const dowColor = dow === 0 ? 'text-rose-400' : (dow === 6 ? 'text-sky-400' : 'text-slate-400');
+                const dow = cur.getDay();
 
-                container.innerHTML += `
-                    <div class="glass-card rounded-2xl border ${isToday ? 'border-indigo-500/70 bg-indigo-950/30' : 'border-white/[0.08]'} p-3.5 sm:p-4 flex flex-col sm:flex-row gap-3 sm:gap-4 sm:items-center">
-                        <div class="flex sm:flex-col items-baseline sm:items-center justify-between sm:justify-center sm:w-20 flex-shrink-0 sm:border-r border-white/[0.08] sm:pr-4">
-                            <div class="flex items-baseline gap-1.5 sm:block sm:text-center">
-                                <span class="font-display text-lg font-extrabold ${isToday ? 'text-indigo-300' : 'text-white'}">${cur.getMonth() + 1}/${cur.getDate()}</span>
-                                <span class="text-xs font-semibold ${dowColor} sm:block">(${daysOfWeek[dow]})</span>
-                            </div>
-                            <button onclick="openEventModal(null, '${curStr}')" class="sm:hidden text-[11px] text-indigo-300 hover:text-indigo-200 font-semibold">+ 追加</button>
-                        </div>
-                        <div class="flex-1 flex flex-wrap gap-1.5 sm:gap-2">
-                            ${evs.length === 0
-                                ? '<span class="text-xs text-slate-500 italic">予定はありません</span>'
-                                : evs.map(e => `
-                                    <div class="event-pill text-xs font-semibold text-white px-2.5 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 cursor-pointer border border-white/15"
-                                         style="background-color:${e.color}" onclick="openEventModalById('${e.id}')">
-                                        ${e.time ? `<span class="opacity-85 font-mono text-[11px]">${e.time}</span>` : ''}
-                                        <span>${escapeHTML(e.text)}</span>
-                                    </div>`).join('')}
-                        </div>
-                    </div>`;
+                const dateColor = isToday
+                    ? 'text-indigo-300'
+                    : dow === 0
+                        ? 'text-rose-400'
+                        : dow === 6
+                            ? 'text-sky-400'
+                            : 'text-slate-100';
+
+                const card = document.createElement('div');
+                card.className = `glass-card rounded-2xl p-3.5 flex gap-3.5 items-start ${isToday ? 'border-indigo-400/50 bg-indigo-950/30' : ''}`;
+                card.innerHTML = `
+                    <div class="w-16 flex-shrink-0 text-center border-r border-white/10 pr-3 cursor-pointer" onclick="handleDateCellClick('${curStr}')">
+                        <span class="font-display text-base font-extrabold block ${dateColor}">${cur.getMonth() + 1}/${cur.getDate()}</span>
+                        <span class="text-[11px] text-slate-400 block mt-0.5">(${daysOfWeek[dow]})${isToday ? ' 今日' : ''}</span>
+                    </div>
+                    <div class="flex-1 flex flex-wrap gap-1.5 items-center min-h-[36px]">
+                        ${evs.length === 0
+                            ? '<span class="text-xs text-slate-500 italic">予定はありません</span>'
+                            : evs.map(e => `
+                                <button type="button" class="event-pill text-xs font-medium text-white px-2.5 py-1 rounded-lg shadow-sm border border-white/15 flex items-center gap-1"
+                                        style="background-color:${e.color}"
+                                        onclick="openEventModalById('${e.id}')">
+                                    ${e.time ? `<span class="opacity-85 font-mono text-[10px]">${escapeHTML(e.time)}</span>` : ''}
+                                    <span>${escapeHTML(e.text)}</span>
+                                </button>
+                            `).join('')}
+                    </div>
+                `;
+                container.appendChild(card);
             }
         }
 
-        // --- 4. Daily Timeline View ---
+        // --- 4. Daily View ---
         function renderDaily() {
             const d = new Date();
             const daysOfWeek = ['日', '月', '火', '水', '木', '金', '土'];
             document.getElementById('dailyDateLabel').innerText = `${d.getMonth() + 1}/${d.getDate()} (${daysOfWeek[d.getDay()]})`;
-            const evs = getEventsForDate(d);
 
+            const evs = getEventsForDate(d);
             const allDay = evs.filter(e => !e.time);
             const timed = evs.filter(e => e.time);
 
             const adList = document.getElementById('dailyAllDayList');
             adList.innerHTML = allDay.length
                 ? allDay.map(e => `
-                    <div class="event-pill text-xs font-semibold text-white px-2.5 py-1.5 rounded-lg shadow cursor-pointer border border-white/15"
-                         style="background-color:${e.color}" onclick="openEventModalById('${e.id}')">
+                    <button type="button" class="event-pill text-xs font-medium text-white px-2.5 py-1.5 rounded-lg shadow border border-white/15"
+                            style="background-color:${e.color}"
+                            onclick="openEventModalById('${e.id}')">
                         ${escapeHTML(e.text)}
-                    </div>`).join('')
+                    </button>
+                `).join('')
                 : '<span class="text-xs text-slate-500">終日の予定はありません</span>';
 
             const tlCont = document.getElementById('dailyTimelineContainer');
             if (!timed.length) {
                 tlCont.innerHTML = '<div class="text-center text-xs sm:text-sm text-slate-500 py-8">時間指定の予定はありません</div>';
             } else {
-                tlCont.innerHTML = '<div class="relative border-l-2 border-indigo-500/30 ml-3 py-1 space-y-4">' + timed.map(e => `
-                    <div class="relative pl-5 cursor-pointer group" onclick="openEventModalById('${e.id}')">
+                tlCont.innerHTML = '<div class="relative border-l-2 border-indigo-500/30 ml-4 py-2 space-y-5">' + timed.map(e => `
+                    <div class="relative pl-6 cursor-pointer group" onclick="openEventModalById('${e.id}')">
                         <div class="absolute -left-[6px] top-2.5 w-2.5 h-2.5 rounded-full ring-4 ring-obsidian-900" style="background-color:${e.color}"></div>
                         <div class="flex items-center gap-3">
-                            <span class="font-display text-xs sm:text-sm font-bold text-slate-300 w-12 flex-shrink-0">${e.time}</span>
-                            <div class="bg-obsidian-900/90 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm flex-1 group-hover:bg-obsidian-800 transition-colors border-l-4" style="border-left-color:${e.color}">
+                            <span class="font-display text-xs sm:text-sm font-bold text-slate-300 w-12 flex-shrink-0">${escapeHTML(e.time)}</span>
+                            <div class="bg-obsidian-900/80 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium text-white shadow-sm flex-1 group-hover:bg-obsidian-800 transition-colors border-l-4" style="border-left-color:${e.color}">
                                 ${escapeHTML(e.text)}
                             </div>
                         </div>
-                    </div>`).join('') + '</div>';
+                    </div>
+                `).join('') + '</div>';
             }
         }
 
@@ -1114,30 +1317,34 @@
 
             groups.forEach(g => {
                 const gEvents = events.filter(e => e.groupId === g.id);
+                const gRules = recurringRules.filter(r => r.groupId === g.id);
                 const uniqueTpls = [];
                 gEvents.forEach(e => {
-                    if (!uniqueTpls.find(t => t.text === e.text && t.color === e.color)) {
-                        uniqueTpls.push({ text: e.text, color: e.color, time: e.time || '' });
+                    const existing = uniqueTpls.find(t => t.text === e.text && t.color === e.color);
+                    if (existing) {
+                        existing.count++;
+                    } else {
+                        uniqueTpls.push({ text: e.text, color: e.color, time: e.time || '', count: 1 });
                     }
                 });
 
                 const wrap = document.createElement('div');
-                wrap.className = 'glass-card rounded-2xl p-4 sm:p-5 shadow-lg';
+                wrap.className = 'glass-card rounded-2xl p-4 shadow-lg';
                 wrap.innerHTML = `
-                    <div class="flex justify-between items-center mb-3.5 pb-3 border-b border-white/[0.08]">
-                        <div class="flex flex-wrap items-center gap-2.5">
-                            <h3 class="font-bold text-base text-white">${escapeHTML(g.name)}</h3>
-                            <span class="text-xs font-medium bg-indigo-500/15 text-indigo-200 border border-indigo-400/25 px-2.5 py-0.5 rounded-lg">
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-3.5 pb-3 border-b border-white/[0.08]">
+                        <div class="flex items-center gap-2.5">
+                            <h3 class="font-display font-bold text-base text-white">${escapeHTML(g.name)}</h3>
+                            <span class="text-[11px] font-medium bg-indigo-500/15 text-indigo-200 border border-indigo-400/25 px-2.5 py-0.5 rounded-lg">
                                 開始日: ${g.baseDate || '未設定'}
                             </span>
                         </div>
-                        <button onclick="openGroupModal('${g.id}')" class="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 transition-colors">
+                        <button type="button" onclick="openGroupModal('${g.id}')" class="text-xs font-medium text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
-                            編集
+                            グループ設定
                         </button>
                     </div>
                     <div class="group-list flex flex-wrap gap-2 min-h-[44px]" data-group-id="${g.id}">
-                        ${uniqueTpls.length ? '' : '<span class="text-xs text-slate-500 my-auto">イベントがありません</span>'}
+                        ${(uniqueTpls.length || gRules.length) ? '' : '<span class="text-xs text-slate-500 my-auto">イベントがありません</span>'}
                     </div>
                 `;
                 container.appendChild(wrap);
@@ -1145,16 +1352,25 @@
                 const listCont = wrap.querySelector('.group-list');
                 uniqueTpls.forEach(t => {
                     const el = document.createElement('div');
-                    el.className = 'magnet-event flex items-center gap-2 bg-obsidian-950/80 border border-white/10 rounded-xl px-2.5 py-1.5 shadow-sm hover:border-white/25 transition-colors';
+                    el.className = 'magnet-event flex items-center gap-2 bg-obsidian-950/80 border border-white/10 rounded-xl px-2.5 py-1.5 shadow-sm hover:border-indigo-400/40 transition-colors';
                     el.dataset.text = t.text;
                     el.dataset.color = t.color;
                     el.innerHTML = `
                         <div class="w-3 h-3 rounded-full flex-shrink-0" style="background-color:${t.color}"></div>
                         <span class="text-xs sm:text-sm font-medium text-slate-100">${escapeHTML(t.text)}</span>
-                        <button class="stamp-btn ml-1 text-[10px] font-semibold bg-indigo-600/90 hover:bg-indigo-500 text-white px-2 py-1 rounded-lg transition-colors flex items-center gap-1">
+                        <span class="text-[10px] font-medium text-slate-400 bg-white/5 px-1.5 py-0.5 rounded-md">${t.count}日</span>
+                        <button type="button" class="edit-tpl-btn ml-0.5 text-[10px] font-semibold bg-white/10 hover:bg-white/20 text-slate-100 px-2 py-1 rounded-lg transition-colors flex items-center gap-1" title="このイベントを編集">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                            編集
+                        </button>
+                        <button type="button" class="stamp-btn text-[10px] font-semibold bg-indigo-600/90 hover:bg-indigo-500 text-white px-2 py-1 rounded-lg transition-colors flex items-center gap-1">
                             スタンプ
                         </button>
                     `;
+                    el.querySelector('.edit-tpl-btn').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openTemplateEditModal(g.id, t.text, t.color);
+                    });
                     el.querySelector('.stamp-btn').addEventListener('click', (e) => {
                         e.stopPropagation();
                         startStampMode(t.text, t.color, g.id);
@@ -1162,21 +1378,67 @@
                     listCont.appendChild(el);
                 });
 
+                // Render ongoing / open-ended recurring rules
+                const daysOfWeek = ['日', '月', '火', '水', '木', '金', '土'];
+                gRules.forEach(rule => {
+                    const el = document.createElement('div');
+                    el.className = 'magnet-event flex items-center gap-2 bg-obsidian-950/80 border border-indigo-400/25 rounded-xl px-2.5 py-1.5 shadow-sm hover:border-indigo-400/50 transition-colors';
+                    el.dataset.ruleId = rule.id;
+                    let ruleBadge = '継続中';
+                    if (rule.repeatType === 'daily') ruleBadge = '毎日・継続';
+                    else if (rule.repeatType === 'interval') ruleBadge = `${rule.interval}日おき・継続`;
+                    else if (rule.repeatType === 'weekly') ruleBadge = `毎週${daysOfWeek[rule.weekday]}・継続`;
+                    if (rule.endDay !== null && rule.endDay !== undefined) ruleBadge = ruleBadge.replace('・継続', '');
+
+                    el.innerHTML = `
+                        <div class="w-3 h-3 rounded-full flex-shrink-0" style="background-color:${rule.color}"></div>
+                        <span class="text-xs sm:text-sm font-medium text-slate-100">${escapeHTML(rule.text)}</span>
+                        <span class="text-[10px] font-semibold text-indigo-200 bg-indigo-500/20 border border-indigo-400/30 px-1.5 py-0.5 rounded-md">${ruleBadge}</span>
+                        <button type="button" class="edit-rule-btn ml-0.5 text-[10px] font-semibold bg-white/10 hover:bg-white/20 text-slate-100 px-2 py-1 rounded-lg transition-colors flex items-center gap-1" title="継続設定を編集">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                            編集
+                        </button>
+                        <button type="button" class="stamp-btn text-[10px] font-semibold bg-indigo-600/90 hover:bg-indigo-500 text-white px-2 py-1 rounded-lg transition-colors flex items-center gap-1">
+                            スタンプ
+                        </button>
+                    `;
+                    el.querySelector('.edit-rule-btn').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openRuleEditModal(rule, null);
+                    });
+                    el.querySelector('.stamp-btn').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        startStampMode(rule.text, rule.color, g.id);
+                    });
+                    listCont.appendChild(el);
+                });
+
                 sortableInstances.push(new Sortable(listCont, {
                     group: 'templates',
                     animation: 150,
-                    delay: 180,
+                    delay: 200,
                     delayOnTouchOnly: true,
                     ghostClass: 'sortable-ghost',
                     onEnd: (evt) => {
                         const fromGid = evt.from.dataset.groupId;
                         const toGid = evt.to.dataset.groupId;
                         if (fromGid !== toGid) {
+                            const ruleId = evt.item.dataset.ruleId;
+                            if (ruleId) {
+                                const rule = recurringRules.find(r => r.id === ruleId);
+                                if (rule) {
+                                    rule.groupId = toGid;
+                                    saveData();
+                                    renderTemplates();
+                                    showToast(`「${rule.text}」を別グループへ移動しました`, 'success');
+                                }
+                                return;
+                            }
                             const text = evt.item.dataset.text;
                             const color = evt.item.dataset.color;
                             events
                                 .filter(e => e.groupId === fromGid && e.text === text && e.color === color)
-                                .forEach(e => e.groupId = toGid);
+                                .forEach(e => { e.groupId = toGid; });
                             saveData();
                             renderTemplates();
                             showToast(`「${text}」を別グループへ移動しました`, 'success');
@@ -1186,7 +1448,7 @@
             });
         }
 
-        // --- Cell Click & Stamp Logic ---
+        // --- Calendar Interaction Logic ---
         function handleDateCellClick(dateStr) {
             if (stampTemplate) {
                 const rDay = getRelativeDay(stampTemplate.groupId, dateStr);
@@ -1205,22 +1467,31 @@
                 saveData();
                 updateAllViews();
 
-                // Brief highlight animation
+                // Flash visual feedback on stamped cell
                 document.querySelectorAll(`[data-date="${dateStr}"]`).forEach(el => {
                     el.classList.add('cell-flash');
                     setTimeout(() => el.classList.remove('cell-flash'), 350);
                 });
+                showToast(`${dateStr} に「${stampTemplate.text}」を配置しました`, 'success');
             } else {
                 openEventModal(null, dateStr);
             }
         }
 
         function openEventModalById(id) {
+            if (typeof id === 'string' && id.startsWith('rule::')) {
+                const parts = id.split('::');
+                const ruleId = parts[1];
+                const targetDay = parseInt(parts[2], 10);
+                const rule = recurringRules.find(r => r.id === ruleId);
+                if (rule) openRuleEditModal(rule, isNaN(targetDay) ? null : targetDay);
+                return;
+            }
             const ev = events.find(e => e.id === id);
             if (ev) openEventModal(ev);
         }
 
-        // --- Event Modal (Date Picker Support) ---
+        // --- Event Add/Edit Modal (Date-based, optional end date) ---
         function buildColorPicker() {
             const picker = document.getElementById('evColorPicker');
             picker.innerHTML = PRESET_COLORS.map(c => `
@@ -1236,12 +1507,351 @@
             });
         }
 
-        function syncEndDate() {
-            const sVal = document.getElementById('evStartDate').value;
-            const eInput = document.getElementById('evEndDate');
-            if (sVal && (!eInput.value || eInput.value < sVal)) {
-                eInput.value = sVal;
+        function openEventModal(eventObj = null, targetDateStr = null) {
+            if (groups.length === 0) {
+                showToast('まずはグループを作成してください', 'error');
+                return;
             }
+            currentEditEvId = eventObj ? eventObj.id : null;
+            currentEditRuleId = null;
+            currentEditRuleTargetDay = null;
+            document.getElementById('modalEventTitle').innerText = eventObj ? 'イベント編集' : '新規イベント追加';
+
+            const selGrp = document.getElementById('evGroup');
+            selGrp.innerHTML = groups.map(g => `<option value="${g.id}">${escapeHTML(g.name)}</option>`).join('');
+
+            document.getElementById('evName').value = eventObj ? eventObj.text : '';
+            selectedColor = eventObj ? eventObj.color : PRESET_COLORS[0];
+            buildColorPicker();
+            document.getElementById('evTime').value = eventObj ? (eventObj.time || '') : '';
+
+            const startDateInput = document.getElementById('evStartDate');
+            const endDateInput = document.getElementById('evEndDate');
+            const endDateWrap = document.getElementById('evEndDateWrap');
+            const startLabel = document.getElementById('evStartDateLabel');
+            const delBtn = document.getElementById('btnDelEv');
+            const excludeBtn = document.getElementById('btnExcludeDay');
+
+            excludeBtn.classList.add('hidden');
+            delBtn.innerText = '削除';
+
+            if (eventObj) {
+                selGrp.value = eventObj.groupId;
+                const absDate = getAbsoluteDate(eventObj.groupId, eventObj.day);
+                const dateStr = absDate ? formatDate(absDate) : formatDate(new Date());
+                startDateInput.value = dateStr;
+                endDateInput.value = '';
+                startLabel.innerText = '開催日';
+                endDateWrap.classList.add('hidden');
+                document.getElementById('evRepeatSec').style.display = 'none';
+                document.getElementById('evDateHint').classList.add('hidden');
+                delBtn.style.display = 'block';
+            } else {
+                const defaultDateStr = targetDateStr || formatDate(new Date());
+                startDateInput.value = defaultDateStr;
+                endDateInput.value = ''; // Optional by default
+                startLabel.innerText = '開始日';
+                endDateWrap.classList.remove('hidden');
+                document.getElementById('evRepeatSec').style.display = 'block';
+                document.getElementById('evRepeatType').value = 'none';
+                toggleRepeatFields();
+                delBtn.style.display = 'none';
+            }
+
+            document.getElementById('eventModal').classList.add('active');
+        }
+
+        function openRuleEditModal(rule, targetDay = null) {
+            if (groups.length === 0) return;
+            currentEditEvId = null;
+            currentEditRuleId = rule.id;
+            currentEditRuleTargetDay = targetDay;
+
+            document.getElementById('modalEventTitle').innerText = '継続イベント編集';
+
+            const selGrp = document.getElementById('evGroup');
+            selGrp.innerHTML = groups.map(g => `<option value="${g.id}">${escapeHTML(g.name)}</option>`).join('');
+            selGrp.value = rule.groupId;
+
+            document.getElementById('evName').value = rule.text;
+            selectedColor = rule.color;
+            buildColorPicker();
+            document.getElementById('evTime').value = rule.time || '';
+
+            const startAbs = getAbsoluteDate(rule.groupId, rule.startDay);
+            const endAbs = (rule.endDay !== null && rule.endDay !== undefined) ? getAbsoluteDate(rule.groupId, rule.endDay) : null;
+
+            document.getElementById('evStartDateLabel').innerText = '開始日';
+            document.getElementById('evStartDate').value = startAbs ? formatDate(startAbs) : formatDate(new Date());
+            document.getElementById('evEndDate').value = endAbs ? formatDate(endAbs) : '';
+            document.getElementById('evEndDateWrap').classList.remove('hidden');
+
+            document.getElementById('evRepeatSec').style.display = 'block';
+            document.getElementById('evRepeatType').value = rule.repeatType || 'daily';
+            document.getElementById('evRepeatInt').value = rule.interval || 2;
+            document.getElementById('evRepeatWeek').value = String(rule.weekday ?? 1);
+            toggleRepeatFields();
+
+            const delBtn = document.getElementById('btnDelEv');
+            delBtn.innerText = 'すべて削除';
+            delBtn.style.display = 'block';
+
+            const excludeBtn = document.getElementById('btnExcludeDay');
+            if (targetDay !== null) {
+                excludeBtn.classList.remove('hidden');
+            } else {
+                excludeBtn.classList.add('hidden');
+            }
+
+            document.getElementById('eventModal').classList.add('active');
+        }
+
+        function onEventDateChange() {
+            const startVal = document.getElementById('evStartDate').value;
+            const endInput = document.getElementById('evEndDate');
+            if (endInput.value && startVal && endInput.value < startVal) {
+                endInput.value = startVal;
+            }
+            updateEventDateHint();
+        }
+
+        function clearEventEndDate() {
+            document.getElementById('evEndDate').value = '';
+            updateEventDateHint();
+        }
+
+        function updateEventDateHint() {
+            const hint = document.getElementById('evDateHint');
+            const clearBtn = document.getElementById('btnClearEndDate');
+            const endVal = document.getElementById('evEndDate').value;
+            const repType = document.getElementById('evRepeatType').value;
+
+            if (clearBtn) {
+                clearBtn.classList.toggle('hidden', !endVal);
+            }
+
+            if (currentEditEvId) {
+                hint.classList.add('hidden');
+                return;
+            }
+
+            hint.classList.remove('hidden');
+            if (!endVal) {
+                if (repType === 'none') {
+                    hint.innerText = '終了日が未指定のため、開始日の1日のみ登録されます。';
+                } else {
+                    hint.innerText = '終了日が未指定のため、開始日以降ずっと続く「終了日なし（継続）」予定として登録されます。';
+                }
+            } else {
+                if (repType === 'none') {
+                    hint.innerText = '開始日から終了日まで、毎日連続して登録されます。';
+                } else {
+                    hint.innerText = '開始日から終了日までの期間内で、指定した繰り返し条件で登録されます。';
+                }
+            }
+        }
+
+        function toggleRepeatFields() {
+            const t = document.getElementById('evRepeatType').value;
+            document.getElementById('evRepeatIntDiv').classList.toggle('hidden', t !== 'interval');
+            document.getElementById('evRepeatWeekDiv').classList.toggle('hidden', t !== 'weekly');
+            updateEventDateHint();
+        }
+
+        function saveEvent() {
+            const name = document.getElementById('evName').value.trim();
+            const grpId = document.getElementById('evGroup').value;
+            const startStr = document.getElementById('evStartDate').value;
+            const endStr = document.getElementById('evEndDate').value;
+            const time = document.getElementById('evTime').value;
+
+            if (!name) {
+                showToast('イベント名を入力してください', 'error');
+                return;
+            }
+            const startDate = parseLocalDate(startStr);
+            if (!startDate) {
+                showToast('開始日を正しく指定してください', 'error');
+                return;
+            }
+
+            const targetGroup = groups.find(g => g.id === grpId);
+            if (!targetGroup) return;
+            if (!targetGroup.baseDate) {
+                targetGroup.baseDate = startStr;
+            }
+
+            // 1. Update existing single-day event
+            if (currentEditEvId) {
+                const ev = events.find(e => e.id === currentEditEvId);
+                if (ev) {
+                    ev.text = name;
+                    ev.groupId = grpId;
+                    ev.color = selectedColor;
+                    ev.day = getRelativeDay(grpId, startDate);
+                    ev.time = time;
+                }
+                saveData();
+                updateAllViews();
+                closeModals();
+                showToast('イベントを更新しました', 'success');
+                return;
+            }
+
+            const repType = document.getElementById('evRepeatType').value;
+            const repInt = Math.max(1, parseInt(document.getElementById('evRepeatInt').value, 10) || 1);
+            const repWk = parseInt(document.getElementById('evRepeatWeek').value, 10);
+
+            if (endStr) {
+                const endDateCheck = parseLocalDate(endStr);
+                if (endDateCheck && endDateCheck < startDate) {
+                    showToast('終了日は開始日以降を指定してください', 'error');
+                    return;
+                }
+            }
+
+            // 2. Update existing recurring rule
+            if (currentEditRuleId) {
+                const rule = recurringRules.find(r => r.id === currentEditRuleId);
+                if (rule) {
+                    if (repType === 'none') {
+                        // Convert rule into fixed single/range events
+                        recurringRules = recurringRules.filter(r => r.id !== currentEditRuleId);
+                        const endDate = endStr ? parseLocalDate(endStr) : startDate;
+                        const totalDays = Math.round((endDate - startDate) / 86400000) + 1;
+                        if (totalDays > 366) {
+                            showToast('一度に追加できる期間は366日以内です', 'error');
+                            return;
+                        }
+                        for (let offset = 0; offset < totalDays; offset++) {
+                            const curDate = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + offset);
+                            events.push({
+                                id: `e_${Date.now()}_${offset}_${Math.random().toString(36).slice(2, 6)}`,
+                                groupId: grpId,
+                                day: getRelativeDay(grpId, curDate),
+                                text: name,
+                                color: selectedColor,
+                                time
+                            });
+                        }
+                        showToast(`「${name}」を通常のイベントへ変更しました`, 'success');
+                    } else {
+                        rule.groupId = grpId;
+                        rule.startDay = getRelativeDay(grpId, startDate);
+                        rule.endDay = endStr ? getRelativeDay(grpId, parseLocalDate(endStr)) : null;
+                        rule.text = name;
+                        rule.color = selectedColor;
+                        rule.time = time;
+                        rule.repeatType = repType;
+                        rule.interval = repInt;
+                        rule.weekday = repWk;
+                        showToast(`「${name}」の継続設定を更新しました`, 'success');
+                    }
+                }
+                saveData();
+                updateAllViews();
+                closeModals();
+                return;
+            }
+
+            // 3. Create new open-ended recurring rule (when end date is omitted + repeat is selected)
+            if (!endStr && repType !== 'none') {
+                recurringRules.push({
+                    id: `rule_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    groupId: grpId,
+                    startDay: getRelativeDay(grpId, startDate),
+                    endDay: null,
+                    text: name,
+                    color: selectedColor,
+                    time,
+                    repeatType: repType,
+                    interval: repInt,
+                    weekday: repWk,
+                    excludedDays: []
+                });
+                saveData();
+                updateAllViews();
+                closeModals();
+                showToast(`「${name}」を終了日なし（継続）で追加しました`, 'success');
+                return;
+            }
+
+            // 4. Create fixed single-day or bounded multi-day events
+            const endDate = endStr ? parseLocalDate(endStr) : startDate;
+            const totalDays = Math.round((endDate - startDate) / 86400000) + 1;
+            if (totalDays > 366) {
+                showToast('一度に追加できる期間は366日以内です', 'error');
+                return;
+            }
+
+            let addedCount = 0;
+            for (let offset = 0; offset < totalDays; offset++) {
+                const curDate = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + offset);
+                let shouldAdd = false;
+                if (repType === 'none' || repType === 'daily') shouldAdd = true;
+                else if (repType === 'interval' && offset % repInt === 0) shouldAdd = true;
+                else if (repType === 'weekly' && curDate.getDay() === repWk) shouldAdd = true;
+
+                if (shouldAdd) {
+                    events.push({
+                        id: `e_${Date.now()}_${offset}_${Math.random().toString(36).slice(2, 6)}`,
+                        groupId: grpId,
+                        day: getRelativeDay(grpId, curDate),
+                        text: name,
+                        color: selectedColor,
+                        time
+                    });
+                    addedCount++;
+                }
+            }
+            if (addedCount === 0) {
+                showToast('指定された条件に一致する日付がありませんでした', 'error');
+                return;
+            }
+            showToast(`「${name}」を${addedCount}日分追加しました`, 'success');
+
+            saveData();
+            updateAllViews();
+            closeModals();
+        }
+
+        function confirmDeleteEvent() {
+            if (currentEditRuleId) {
+                const rule = recurringRules.find(r => r.id === currentEditRuleId);
+                const label = rule ? `「${rule.text}」` : 'この継続イベント';
+                openConfirmModal('継続イベントの削除', `${label}の繰り返し設定をすべて削除してもよろしいですか？`, () => {
+                    recurringRules = recurringRules.filter(r => r.id !== currentEditRuleId);
+                    saveData();
+                    updateAllViews();
+                    closeModals();
+                    showToast('継続イベントを削除しました', 'info');
+                });
+                return;
+            }
+            openConfirmModal('イベントの削除', 'この日のイベントを削除してもよろしいですか？', () => {
+                events = events.filter(e => e.id !== currentEditEvId);
+                saveData();
+                updateAllViews();
+                closeModals();
+                showToast('イベントを削除しました', 'info');
+            });
+        }
+
+        function confirmExcludeRuleDay() {
+            if (!currentEditRuleId || currentEditRuleTargetDay === null) return;
+            openConfirmModal('この日のみ削除', '継続設定は残したまま、この日の予定だけカレンダーから除外しますか？', () => {
+                const rule = recurringRules.find(r => r.id === currentEditRuleId);
+                if (rule) {
+                    if (!Array.isArray(rule.excludedDays)) rule.excludedDays = [];
+                    if (!rule.excludedDays.includes(currentEditRuleTargetDay)) {
+                        rule.excludedDays.push(currentEditRuleTargetDay);
+                    }
+                    saveData();
+                    updateAllViews();
+                    closeModals();
+                    showToast('この日の予定を除外しました', 'info');
+                }
+            });
         }
 
         function openEventModal(eventObj = null, targetDateStr = null) {
@@ -1249,7 +1859,6 @@
                 showToast('まずはグループを作成してください', 'error');
                 return;
             }
-
             currentEditEvId = eventObj ? eventObj.id : null;
             document.getElementById('modalEventTitle').innerText = eventObj ? 'イベント編集' : '新規イベント追加';
 
@@ -1264,7 +1873,7 @@
             const startDateInput = document.getElementById('evStartDate');
             const endDateInput = document.getElementById('evEndDate');
             const endDateWrap = document.getElementById('evEndDateWrap');
-            const startDateLabel = document.getElementById('evStartDateLabel');
+            const startLabel = document.getElementById('evStartDateLabel');
 
             if (eventObj) {
                 selGrp.value = eventObj.groupId;
@@ -1272,22 +1881,31 @@
                 const dateStr = absDate ? formatDate(absDate) : formatDate(new Date());
                 startDateInput.value = dateStr;
                 endDateInput.value = dateStr;
-                startDateLabel.innerText = '日付';
+                startLabel.innerText = '開催日';
                 endDateWrap.classList.add('hidden');
-                document.getElementById('evRepeatSec').classList.add('hidden');
+                document.getElementById('evRepeatSec').style.display = 'none';
+                document.getElementById('btnDelEv').style.display = 'block';
             } else {
                 const defaultDateStr = targetDateStr || formatDate(new Date());
                 startDateInput.value = defaultDateStr;
                 endDateInput.value = defaultDateStr;
-                startDateLabel.innerText = '開始日';
+                startLabel.innerText = '開始日';
                 endDateWrap.classList.remove('hidden');
-                document.getElementById('evRepeatSec').classList.remove('hidden');
+                document.getElementById('evRepeatSec').style.display = 'block';
                 document.getElementById('evRepeatType').value = 'none';
                 toggleRepeatFields();
+                document.getElementById('btnDelEv').style.display = 'none';
             }
 
-            document.getElementById('btnDelEv').style.display = eventObj ? 'inline-block' : 'none';
             document.getElementById('eventModal').classList.add('active');
+        }
+
+        function syncEndDate() {
+            const startVal = document.getElementById('evStartDate').value;
+            const endInput = document.getElementById('evEndDate');
+            if (!endInput.value || endInput.value < startVal) {
+                endInput.value = startVal;
+            }
         }
 
         function toggleRepeatFields() {
@@ -1299,27 +1917,25 @@
         function saveEvent() {
             const name = document.getElementById('evName').value.trim();
             const grpId = document.getElementById('evGroup').value;
-            const startDateStr = document.getElementById('evStartDate').value;
-            const endDateStr = document.getElementById('evEndDate').value || startDateStr;
+            const startStr = document.getElementById('evStartDate').value;
+            const endStr = document.getElementById('evEndDate').value || startStr;
             const time = document.getElementById('evTime').value;
 
             if (!name) {
                 showToast('イベント名を入力してください', 'error');
                 return;
             }
-            if (!startDateStr) {
-                showToast('開始日を指定してください', 'error');
+            const startDate = parseLocalDate(startStr);
+            if (!startDate) {
+                showToast('開始日を正しく指定してください', 'error');
                 return;
             }
 
-            // Ensure target group has a baseDate
             const targetGroup = groups.find(g => g.id === grpId);
             if (!targetGroup) return;
             if (!targetGroup.baseDate) {
-                targetGroup.baseDate = startDateStr;
+                targetGroup.baseDate = startStr;
             }
-
-            const sDay = getRelativeDay(grpId, startDateStr);
 
             if (currentEditEvId) {
                 const ev = events.find(e => e.id === currentEditEvId);
@@ -1327,14 +1943,19 @@
                     ev.text = name;
                     ev.groupId = grpId;
                     ev.color = selectedColor;
-                    ev.day = sDay;
+                    ev.day = getRelativeDay(grpId, startDate);
                     ev.time = time;
                 }
                 showToast('イベントを更新しました', 'success');
             } else {
-                const eDay = getRelativeDay(grpId, endDateStr);
-                if (eDay < sDay) {
-                    showToast('終了日は開始日以降の日付を指定してください', 'error');
+                const endDate = parseLocalDate(endStr) || startDate;
+                if (endDate < startDate) {
+                    showToast('終了日は開始日以降を指定してください', 'error');
+                    return;
+                }
+                const totalDays = Math.round((endDate - startDate) / 86400000) + 1;
+                if (totalDays > 366) {
+                    showToast('一度に追加できる期間は366日以内です', 'error');
                     return;
                 }
 
@@ -1343,22 +1964,18 @@
                 const repWk = parseInt(document.getElementById('evRepeatWeek').value, 10);
 
                 let addedCount = 0;
-                for (let d = sDay; d <= eDay; d++) {
+                for (let offset = 0; offset < totalDays; offset++) {
+                    const curDate = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + offset);
                     let shouldAdd = false;
-                    if (repType === 'none') {
-                        shouldAdd = true;
-                    } else if (repType === 'interval' && (d - sDay) % repInt === 0) {
-                        shouldAdd = true;
-                    } else if (repType === 'weekly') {
-                        const absDate = getAbsoluteDate(grpId, d);
-                        if (absDate && absDate.getDay() === repWk) shouldAdd = true;
-                    }
+                    if (repType === 'none') shouldAdd = true;
+                    else if (repType === 'interval' && offset % repInt === 0) shouldAdd = true;
+                    else if (repType === 'weekly' && curDate.getDay() === repWk) shouldAdd = true;
 
                     if (shouldAdd) {
                         events.push({
-                            id: `e_${Date.now()}_${addedCount}_${Math.random().toString(36).slice(2, 6)}`,
+                            id: `e_${Date.now()}_${offset}_${Math.random().toString(36).slice(2, 6)}`,
                             groupId: grpId,
-                            day: d,
+                            day: getRelativeDay(grpId, curDate),
                             text: name,
                             color: selectedColor,
                             time
@@ -1366,12 +1983,11 @@
                         addedCount++;
                     }
                 }
-
                 if (addedCount === 0) {
-                    showToast('指定条件に一致する日付がありませんでした', 'error');
+                    showToast('指定された条件に一致する日付がありませんでした', 'error');
                     return;
                 }
-                showToast(`${addedCount}件のイベントを追加しました`, 'success');
+                showToast(`「${name}」を${addedCount}日分追加しました`, 'success');
             }
 
             saveData();
@@ -1380,7 +1996,7 @@
         }
 
         function confirmDeleteEvent() {
-            openConfirmModal('イベントの削除', 'このイベントを削除してもよろしいですか？', () => {
+            openConfirmModal('イベントの削除', 'この日のイベントを削除してもよろしいですか？', () => {
                 events = events.filter(e => e.id !== currentEditEvId);
                 saveData();
                 updateAllViews();
@@ -1395,8 +2011,8 @@
             document.getElementById('modalGroupTitle').innerText = id ? 'グループ編集' : '新規グループ作成';
             const gr = id ? groups.find(g => g.id === id) : null;
             document.getElementById('grName').value = gr ? gr.name : '';
-            document.getElementById('grDate').value = gr ? (gr.baseDate || '') : SEASON7_START;
-            document.getElementById('btnDelGr').style.display = id ? 'inline-block' : 'none';
+            document.getElementById('grDate').value = gr ? gr.baseDate : SEASON7_START;
+            document.getElementById('btnDelGr').style.display = id ? 'block' : 'none';
             document.getElementById('groupModal').classList.add('active');
         }
 
@@ -1417,7 +2033,7 @@
                 showToast('グループを更新しました', 'success');
             } else {
                 groups.push({ id: `g_${Date.now()}`, name, baseDate: date });
-                showToast('新しいグループを作成しました', 'success');
+                showToast(`グループ「${name}」を作成しました`, 'success');
             }
             saveData();
             updateAllViews();
@@ -1427,12 +2043,212 @@
         function confirmDeleteGroup() {
             openConfirmModal('グループの削除', 'このグループと所属するすべてのイベントが削除されます。よろしいですか？', () => {
                 events = events.filter(e => e.groupId !== currentEditGrId);
+                recurringRules = recurringRules.filter(r => r.groupId !== currentEditGrId);
                 groups = groups.filter(g => g.id !== currentEditGrId);
                 saveData();
                 updateAllViews();
                 closeModals();
                 showToast('グループを削除しました', 'info');
             });
+        }
+
+        // --- Template Bulk Edit Modal Logic (From Group Management) ---
+        function buildTplColorPicker() {
+            const picker = document.getElementById('tplEvColorPicker');
+            picker.innerHTML = PRESET_COLORS.map(c => `
+                <button type="button"
+                    class="w-8 h-8 rounded-full border-2 transition-transform tpl-color-btn ${c === tplSelectedColor ? 'scale-110 shadow-lg border-white ring-2 ring-white/30' : 'border-transparent hover:scale-105'}"
+                    style="background-color:${c}" data-color="${c}"></button>
+            `).join('');
+            picker.querySelectorAll('.tpl-color-btn').forEach(btn => {
+                btn.onclick = () => {
+                    tplSelectedColor = btn.dataset.color;
+                    buildTplColorPicker();
+                };
+            });
+        }
+
+        function openTemplateEditModal(groupId, text, color) {
+            const matched = events.filter(e => e.groupId === groupId && e.text === text && e.color === color);
+            if (matched.length === 0) return;
+
+            tplOriginalIds = matched.map(e => e.id);
+            tplSelectedColor = color;
+            tplTimeDirty = false;
+
+            const fallbackDate = groups.find(g => g.id === groupId)?.baseDate || formatDate(new Date());
+            tplDraftItems = matched.map(e => {
+                const absDate = getAbsoluteDate(e.groupId, e.day);
+                return {
+                    id: e.id,
+                    dateStr: absDate ? formatDate(absDate) : fallbackDate,
+                    time: e.time || ''
+                };
+            }).sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+
+            document.getElementById('tplEditSubtitle').innerText = `対象: 「${text}」 (${matched.length}日分)`;
+            document.getElementById('tplEvName').value = text;
+
+            const selGrp = document.getElementById('tplEvGroup');
+            selGrp.innerHTML = groups.map(g => `<option value="${g.id}">${escapeHTML(g.name)}</option>`).join('');
+            selGrp.value = groupId;
+
+            buildTplColorPicker();
+
+            // Check if all matched events share the same time
+            const uniqueTimes = [...new Set(tplDraftItems.map(item => item.time))];
+            const timeInput = document.getElementById('tplEvTime');
+            const timeHint = document.getElementById('tplTimeHint');
+            if (uniqueTimes.length === 1) {
+                timeInput.value = uniqueTimes[0];
+                timeHint.classList.add('hidden');
+            } else {
+                timeInput.value = '';
+                timeHint.innerText = '※日によって異なる時間が設定されています（未入力のまま保存すると各日の時間を維持します）';
+                timeHint.classList.remove('hidden');
+            }
+
+            // Default "add date" field to the day after the last scheduled date
+            const lastDateStr = tplDraftItems[tplDraftItems.length - 1]?.dateStr || fallbackDate;
+            const nextDate = parseLocalDate(lastDateStr);
+            nextDate.setDate(nextDate.getDate() + 1);
+            document.getElementById('tplAddDate').value = formatDate(nextDate);
+
+            renderTplDatesList();
+            document.getElementById('templateEditModal').classList.add('active');
+        }
+
+        function markTplTimeDirty() {
+            tplTimeDirty = true;
+            document.getElementById('tplTimeHint').classList.add('hidden');
+        }
+
+        function clearTplTime() {
+            document.getElementById('tplEvTime').value = '';
+            tplTimeDirty = true;
+            const timeHint = document.getElementById('tplTimeHint');
+            timeHint.innerText = '※保存時にすべて「終日（時間指定なし）」へ統一されます';
+            timeHint.classList.remove('hidden');
+        }
+
+        function renderTplDatesList() {
+            const list = document.getElementById('tplDatesList');
+            document.getElementById('tplDatesCount').innerText = tplDraftItems.length;
+
+            if (tplDraftItems.length === 0) {
+                list.innerHTML = '<span class="text-xs text-slate-500 p-1">開催日がありません（上の「+ 日程追加」から追加できます）</span>';
+                return;
+            }
+
+            const daysOfWeek = ['日', '月', '火', '水', '木', '金', '土'];
+            list.innerHTML = tplDraftItems.map((item, idx) => {
+                const d = parseLocalDate(item.dateStr);
+                const label = d ? `${d.getMonth() + 1}/${d.getDate()}(${daysOfWeek[d.getDay()]})` : item.dateStr;
+                const timeBadge = !tplTimeDirty && item.time ? `<span class="opacity-75 font-mono text-[10px]">${escapeHTML(item.time)}</span>` : '';
+                return `
+                    <span class="inline-flex items-center gap-1 bg-obsidian-800 border border-white/10 text-slate-200 text-[11px] font-medium pl-2 pr-1 py-1 rounded-lg">
+                        <span>${label}</span>
+                        ${timeBadge}
+                        <button type="button" onclick="removeTplDraftDate(${idx})" class="text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 rounded p-0.5 transition-colors" title="この日を削除">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </span>
+                `;
+            }).join('');
+        }
+
+        function shiftTplDates(deltaDays) {
+            if (tplDraftItems.length === 0) return;
+            tplDraftItems.forEach(item => {
+                const d = parseLocalDate(item.dateStr);
+                if (d) {
+                    d.setDate(d.getDate() + deltaDays);
+                    item.dateStr = formatDate(d);
+                }
+            });
+            tplDraftItems.sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+            renderTplDatesList();
+            showToast(`全日程を ${deltaDays > 0 ? '+' : ''}${deltaDays}日 ずらしました（保存で確定）`, 'info');
+        }
+
+        function addTplDraftDate() {
+            const dateStr = document.getElementById('tplAddDate').value;
+            if (!dateStr) {
+                showToast('追加する日付を選択してください', 'error');
+                return;
+            }
+            const currentTime = document.getElementById('tplEvTime').value;
+            tplDraftItems.push({ id: null, dateStr, time: currentTime });
+            tplDraftItems.sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+            renderTplDatesList();
+
+            // Advance the date picker by 1 day for quick consecutive additions
+            const nextD = parseLocalDate(dateStr);
+            nextD.setDate(nextD.getDate() + 1);
+            document.getElementById('tplAddDate').value = formatDate(nextD);
+        }
+
+        function removeTplDraftDate(index) {
+            tplDraftItems.splice(index, 1);
+            renderTplDatesList();
+        }
+
+        function saveTemplateEdit() {
+            const name = document.getElementById('tplEvName').value.trim();
+            const newGroupId = document.getElementById('tplEvGroup').value;
+            const newTime = document.getElementById('tplEvTime').value;
+
+            if (!name) {
+                showToast('イベント名を入力してください', 'error');
+                return;
+            }
+            if (tplDraftItems.length === 0) {
+                showToast('開催日が0件です。削除する場合は「すべて削除」を押してください', 'error');
+                return;
+            }
+
+            const targetGroup = groups.find(g => g.id === newGroupId);
+            if (!targetGroup) return;
+            if (!targetGroup.baseDate) {
+                targetGroup.baseDate = tplDraftItems[0].dateStr;
+            }
+
+            // Remove old instances and insert updated instances
+            const removeSet = new Set(tplOriginalIds);
+            events = events.filter(e => !removeSet.has(e.id));
+
+            tplDraftItems.forEach((item, idx) => {
+                const rDay = getRelativeDay(newGroupId, item.dateStr);
+                events.push({
+                    id: item.id || `e_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+                    groupId: newGroupId,
+                    day: rDay,
+                    text: name,
+                    color: tplSelectedColor,
+                    time: tplTimeDirty ? newTime : item.time
+                });
+            });
+
+            saveData();
+            updateAllViews();
+            closeModals();
+            showToast(`「${name}」（${tplDraftItems.length}日分）を更新しました`, 'success');
+        }
+
+        function confirmDeleteTemplateEvents() {
+            const name = document.getElementById('tplEvName').value.trim() || 'このイベント';
+            openConfirmModal(
+                'イベントの一括削除',
+                `「${name}」の登録されている全日程（${tplOriginalIds.length}日分）をすべて削除してもよろしいですか？`,
+                () => {
+                    const removeSet = new Set(tplOriginalIds);
+                    events = events.filter(e => !removeSet.has(e.id));
+                    saveData();
+                    updateAllViews();
+                    closeModals();
+                    showToast(`「${name}」をすべて削除しました`, 'info');
+                }
+            );
         }
 
         function closeModals() {
@@ -1506,7 +2322,7 @@
         }
 
         function exportTSV() {
-            if (events.length === 0) {
+            if (events.length === 0 && recurringRules.length === 0) {
                 showToast('出力するデータがありません', 'error');
                 return;
             }
@@ -1519,6 +2335,16 @@
                 if (d) {
                     minTime = Math.min(minTime, d.getTime());
                     maxTime = Math.max(maxTime, d.getTime());
+                }
+            });
+            recurringRules.forEach(r => {
+                const s = getAbsoluteDate(r.groupId, r.startDay);
+                if (s) {
+                    minTime = Math.min(minTime, s.getTime());
+                    const endRef = (r.endDay !== null && r.endDay !== undefined)
+                        ? getAbsoluteDate(r.groupId, r.endDay)
+                        : new Date(s.getFullYear(), s.getMonth(), s.getDate() + 90);
+                    if (endRef) maxTime = Math.max(maxTime, endRef.getTime());
                 }
             });
             if (minTime > maxTime) return;
